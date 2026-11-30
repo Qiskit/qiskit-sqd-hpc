@@ -18,11 +18,11 @@
 
 #include <nanobench.h>
 
-#include "qiskit/addon/sqd/configuration_recovery.hpp"
+#include "qiskit/sqd/configuration_recovery.hpp"
 
 #include "../test/bitset_compat.hpp"
 
-using Qiskit::addon::sqd::recover_configurations;
+using Qiskit::sqd::recover_configurations;
 
 template <typename BitstringType, unsigned int N>
 static void benchmark_with_bitset(ankerl::nanobench::Bench &bench)
@@ -127,10 +127,10 @@ void benchmark_configuration_recovery(ankerl::nanobench::Bench &bench)
     bench.title("Configuration recovery with boost::dynamic_bitset");
     benchmark_with_bitset<boost::dynamic_bitset<>, 80>(bench);
 
-#if !QKA_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
+#if !QISKIT_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
     bench.title("Configuration recovery with Bitset2::bitset2");
     benchmark_with_bitset<Bitset2::bitset2<80>, 80>(bench);
-#endif // !QKA_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
+#endif // !QISKIT_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
 
 #ifdef _OPENMP
 #if defined(__cpp_lib_philox_engine)

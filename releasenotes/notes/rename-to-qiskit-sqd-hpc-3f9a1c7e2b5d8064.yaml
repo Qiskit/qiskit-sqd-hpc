@@ -1,0 +1,20 @@
+---
+upgrade:
+  - |
+    This library has been renamed from ``qiskit-addon-sqd-hpc`` to
+    ``qiskit-sqd-hpc``.  Its headers have moved from ``qiskit/addon/sqd/`` to
+    ``qiskit/sqd/``, its namespace from ``Qiskit::addon::sqd`` to
+    ``Qiskit::sqd``, and its macros from the ``QKA_SQD_`` prefix to
+    ``QISKIT_SQD_``.  For instance, exceptions are now disabled by defining
+    ``QISKIT_SQD_DISABLE_EXCEPTIONS``.
+deprecations:
+  - |
+    The public headers under ``qiskit/addon/sqd/`` remain available as
+    deprecated forwarding headers.  Each one emits a compiler warning, includes
+    its counterpart under ``qiskit/sqd/``, and defines ``Qiskit::addon::sqd``
+    as an alias of ``Qiskit::sqd``.  Because it is an alias, code that reopens
+    ``namespace Qiskit { namespace addon { namespace sqd {`` (for instance, to
+    specialize a template) no longer compiles; such code must use
+    ``Qiskit::sqd``.  The ``QKA_SQD_DISABLE_EXCEPTIONS`` macro is likewise
+    deprecated but still honored, with a compiler warning.  These deprecated
+    names will be removed no sooner than the 0.2.0 release.

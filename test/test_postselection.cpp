@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#include "qiskit/addon/sqd/postselection.hpp"
+#include "qiskit/sqd/postselection.hpp"
 
 #include "doctest.h"
 
@@ -41,8 +41,8 @@ TEST_CASE_TEMPLATE(
     std::vector<double> weights = {0.1, 0.7, 0.6, 0.5, 0.3, 0.9};
     std::vector<std::bitset<6>> expected_bitstrings = {0b011010, 0b101100};
     std::vector<double> expected_weights = {0.25, 0.75};
-    auto [new_bitstrings, new_weights] = Qiskit::addon::sqd::postselect_bitstrings(
-        bitstrings, weights, Qiskit::addon::sqd::MatchesRightLeftHamming(1u, 2u)
+    auto [new_bitstrings, new_weights] = Qiskit::sqd::postselect_bitstrings(
+        bitstrings, weights, Qiskit::sqd::MatchesRightLeftHamming(1u, 2u)
     );
     CHECK(new_bitstrings == expected_bitstrings);
     CHECK(new_weights.size() == expected_weights.size());

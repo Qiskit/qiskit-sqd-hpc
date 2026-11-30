@@ -10,24 +10,24 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#ifndef QISKIT_ADDON_SQD_INTERNAL_CONCEPTS_HPP_
-#define QISKIT_ADDON_SQD_INTERNAL_CONCEPTS_HPP_
+#ifndef QISKIT_SQD_INTERNAL_CONCEPTS_HPP_
+#define QISKIT_SQD_INTERNAL_CONCEPTS_HPP_
 
-#if !defined(QKA_SQD_USE_CONCEPTS)
+#if !defined(QISKIT_SQD_USE_CONCEPTS)
 // The user did not specify a preference, so choose behavior based on C++
 // version
 #if __cplusplus >= 202002L
-#define QKA_SQD_USE_CONCEPTS 1
+#define QISKIT_SQD_USE_CONCEPTS 1
 #else
-#define QKA_SQD_USE_CONCEPTS 0
+#define QISKIT_SQD_USE_CONCEPTS 0
 #endif
-#endif // !defined(QKA_SQD_USE_CONCEPTS)
+#endif // !defined(QISKIT_SQD_USE_CONCEPTS)
 
-#if QKA_SQD_USE_CONCEPTS
+#if QISKIT_SQD_USE_CONCEPTS
 #include <random>
-#define QKA_SQD_CONCEPT_RNG_(T) std::uniform_random_bit_generator T
+#define QISKIT_SQD_CONCEPT_RNG_(T) std::uniform_random_bit_generator T
 #else
-#define QKA_SQD_CONCEPT_RNG_(T) typename T
+#define QISKIT_SQD_CONCEPT_RNG_(T) typename T
 #endif
 
-#endif // QISKIT_ADDON_SQD_INTERNAL_CONCEPTS_HPP_
+#endif // QISKIT_SQD_INTERNAL_CONCEPTS_HPP_

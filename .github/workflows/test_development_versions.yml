@@ -132,7 +132,7 @@ jobs:
           -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
           -DCMAKE_CXX_STANDARD=${{ matrix.cxx_standard }}
           -DSQD_ENABLE_OPENMP=ON
-          ${{ matrix.no_exceptions && '"-DCMAKE_CXX_FLAGS=-fno-exceptions -fno-rtti -DQKA_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS=1"' || '' }}
+          ${{ matrix.no_exceptions && '"-DCMAKE_CXX_FLAGS=-fno-exceptions -fno-rtti -DQISKIT_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS=1"' || '' }}
       - name: CMake Build
         run: cmake --build build -j4
       - name: Run tests at several thread counts

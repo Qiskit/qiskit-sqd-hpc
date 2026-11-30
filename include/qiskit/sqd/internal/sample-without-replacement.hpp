@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#ifndef QISKIT_ADDON_SQD_INTERNAL_SAMPLE_WITHOUT_REPLACEMENT_HPP_
-#define QISKIT_ADDON_SQD_INTERNAL_SAMPLE_WITHOUT_REPLACEMENT_HPP_
+#ifndef QISKIT_SQD_INTERNAL_SAMPLE_WITHOUT_REPLACEMENT_HPP_
+#define QISKIT_SQD_INTERNAL_SAMPLE_WITHOUT_REPLACEMENT_HPP_
 
 #include <cassert>
 #include <cmath>
@@ -19,14 +19,11 @@
 #include <random>
 #include <vector>
 
-#include "qiskit/addon/sqd/internal/concepts.hpp"
-#include "qiskit/addon/sqd/internal/exception-macros.hpp"
-#include "qiskit/addon/sqd/internal/finite-math.hpp"
+#include "qiskit/sqd/internal/concepts.hpp"
+#include "qiskit/sqd/internal/exception-macros.hpp"
+#include "qiskit/sqd/internal/finite-math.hpp"
 
 namespace Qiskit
-{
-
-namespace addon
 {
 
 namespace sqd
@@ -139,16 +136,20 @@ class NoReplacementSampler
         for (std::size_t i = 0; i < weights.size(); ++i) {
             const auto weight = weights[i];
             // Check for any invalid argument
-#if !QKA_SQD_FINITE_MATH_ONLY
+#if !QISKIT_SQD_FINITE_MATH_ONLY
             if (std::isnan(weight)) {
-                QKA_SQD_THROW_INVALID_ARGUMENT_("NaN found in weight array");
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_("NaN found in weight array");
             }
             if (std::isinf(weight)) {
-                QKA_SQD_THROW_INVALID_ARGUMENT_("Infinite value found in weight array");
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                    "Infinite value found in weight array"
+                );
             }
-#endif // !QKA_SQD_FINITE_MATH_ONLY
+#endif // !QISKIT_SQD_FINITE_MATH_ONLY
             if (weight < 0) {
-                QKA_SQD_THROW_INVALID_ARGUMENT_("Negative value found in weight array");
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                    "Negative value found in weight array"
+                );
             }
 
             // Tally all nonzero weights
@@ -173,7 +174,7 @@ class NoReplacementSampler
     }
 
     /// Sample a single value
-    template <QKA_SQD_CONCEPT_RNG_(RNGType)>
+    template <QISKIT_SQD_CONCEPT_RNG_(RNGType)>
     std::size_t operator()(RNGType &rng)
     {
         if (remaining_nonzero_weights == 0) {
@@ -181,7 +182,7 @@ class NoReplacementSampler
             // had a drawable index to begin with.  Under -fno-exceptions this
             // message is the only diagnostic the caller gets (the macro prints
             // and terminates), so it names both situations.
-            QKA_SQD_THROW_RUNTIME_ERROR_("No nonzero weights remain to draw from.");
+            QISKIT_SQD_THROW_RUNTIME_ERROR_("No nonzero weights remain to draw from.");
         }
         --remaining_nonzero_weights;
 
@@ -213,8 +214,6 @@ class NoReplacementSampler
 
 } // namespace sqd
 
-} // namespace addon
-
 } // namespace Qiskit
 
-#endif // QISKIT_ADDON_SQD_INTERNAL_SAMPLE_WITHOUT_REPLACEMENT_HPP_
+#endif // QISKIT_SQD_INTERNAL_SAMPLE_WITHOUT_REPLACEMENT_HPP_

@@ -16,9 +16,9 @@
 
 #include <nanobench.h>
 
-#include "qiskit/addon/sqd/internal/sample-without-replacement.hpp"
+#include "qiskit/sqd/internal/sample-without-replacement.hpp"
 
-using Qiskit::addon::sqd::internal::NoReplacementSampler;
+using Qiskit::sqd::internal::NoReplacementSampler;
 
 // Measure the full cost of constructing a sampler over `n` weights and drawing
 // `k` indices without replacement, across a range of pool sizes and draw

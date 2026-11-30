@@ -2,7 +2,7 @@
 # https://cliutils.gitlab.io/modern-cmake/chapters/intro/dodonot.html#what-minimum-to-choose-os-support
 cmake_minimum_required(VERSION 3.20...4.1)
 
-project(QiskitAddonSQD
+project(QiskitSQD
     VERSION 0.0.0
 )
 
@@ -67,6 +67,16 @@ add_executable(sqd_tests
     test/test_sample_without_replacement.cpp
     test/test_headers_odr.cpp
     test/test_fermion.cpp
+    test/test_deprecated_names.cpp
+    test/test_deprecated_macros.cpp
+)
+# These files exercise the deprecated names on purpose.  MSVC's #pragma message
+# cannot be silenced, so its build log shows the warnings regardless.
+set_source_files_properties(
+    test/test_deprecated_names.cpp
+    test/test_deprecated_macros.cpp
+    PROPERTIES COMPILE_OPTIONS
+    "$<$<CXX_COMPILER_ID:GNU>:-Wno-cpp>;$<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wno-#warnings>"
 )
 target_include_directories(sqd_tests PRIVATE deps/doctest/doctest)
 target_link_libraries(sqd_tests

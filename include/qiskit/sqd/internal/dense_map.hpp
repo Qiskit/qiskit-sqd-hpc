@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#ifndef QISKIT_ADDON_SQD_INTERNAL_DENSE_MAP_HPP_
-#define QISKIT_ADDON_SQD_INTERNAL_DENSE_MAP_HPP_
+#ifndef QISKIT_SQD_INTERNAL_DENSE_MAP_HPP_
+#define QISKIT_SQD_INTERNAL_DENSE_MAP_HPP_
 
 // Thin alias over the vendored ankerl::unordered_dense hash map, exposed under
 // a project-internal name so the rest of the codebase never references the
@@ -19,12 +19,9 @@
 // internal/vendor/ are kept byte-for-byte identical to upstream to make
 // re-vendoring a pure copy; all project-owned adaptation lives here.
 
-#include "qiskit/addon/sqd/internal/vendor/unordered_dense/unordered_dense.h"
+#include "qiskit/sqd/internal/vendor/unordered_dense/unordered_dense.h"
 
 namespace Qiskit
-{
-
-namespace addon
 {
 
 namespace sqd
@@ -47,8 +44,6 @@ using dense_map = vendored::unordered_dense::map<Key, T, Hash, KeyEqual>;
 
 } // namespace sqd
 
-} // namespace addon
-
 } // namespace Qiskit
 
-#endif // QISKIT_ADDON_SQD_INTERNAL_DENSE_MAP_HPP_
+#endif // QISKIT_SQD_INTERNAL_DENSE_MAP_HPP_
