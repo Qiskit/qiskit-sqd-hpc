@@ -27,10 +27,11 @@ jobs:
       - name: Enable LLVM ppa
         shell: bash
         run: |
+          . /etc/os-release
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
           cat <<EOF | sudo tee -a /etc/apt/sources.list
-          deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main
-          deb-src http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main
+          deb http://apt.llvm.org/${VERSION_CODENAME}/ llvm-toolchain-${VERSION_CODENAME}-22 main
+          deb-src http://apt.llvm.org/${VERSION_CODENAME}/ llvm-toolchain-${VERSION_CODENAME}-22 main
           EOF
       - name: Install via apt-get
         run: |
