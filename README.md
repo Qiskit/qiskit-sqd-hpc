@@ -81,6 +81,11 @@ To run the benchmark suite, navigate to the `build` directory, then run
 ./sqd_benchmarks
 ```
 
+## Citing this package
+
+If you use this package in your research, please cite it using the [CITATION.bib](CITATION.bib) file in this repository.
+Please also cite the sample-based quantum diagonalization paper listed there (`robledomoreno2025chemistry`).
+
 ## Deprecation policy
 
 We follow [semantic versioning](https://semver.org/) and are guided by the principles in
