@@ -20,7 +20,7 @@ from importlib.metadata import version as metadata_version
 # be documented.
 sys.path.insert(0, os.path.abspath(".."))
 
-project = "Qiskit addon: SQD (HPC-ready)"
+project = "Qiskit SQD (HPC-ready)"
 project_copyright = "2025, Qiskit addons team"
 description = "Classically postprocess noisy quantum samples to yield more accurate energy estimations"
 author = "Qiskit addons team"

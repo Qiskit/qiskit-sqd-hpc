@@ -3,14 +3,14 @@
 ![Architectures](https://img.shields.io/badge/%E2%9A%99%EF%B8%8F%20Architectures-x86__64%20%7C%20ARMv8-informational)
 ![Operating systems](https://img.shields.io/badge/%F0%9F%92%BB%20Operating_systems-Linux%20%7C%20macOS%20%7C%20Windows-informational)
 <br/>
-[![Docs (dev)](https://img.shields.io/badge/%F0%9F%93%84%20Docs-stable-blue.svg)](https://qiskit.github.io/qiskit-addon-sqd-hpc/)
-[![License](https://img.shields.io/github/license/Qiskit/qiskit-addon-sqd-hpc?label=License)](LICENSE.txt)
-[![Tests](https://github.com/Qiskit/qiskit-addon-sqd-hpc/actions/workflows/test_latest_versions.yml/badge.svg)](https://github.com/Qiskit/qiskit-addon-sqd-hpc/actions/workflows/test_latest_versions.yml)
-[![Coverage](https://coveralls.io/repos/github/Qiskit/qiskit-addon-sqd-hpc/badge.svg?branch=main)](https://coveralls.io/github/Qiskit/qiskit-addon-sqd-hpc?branch=main)
+[![Docs (dev)](https://img.shields.io/badge/%F0%9F%93%84%20Docs-stable-blue.svg)](https://qiskit.github.io/qiskit-sqd-hpc/)
+[![License](https://img.shields.io/github/license/Qiskit/qiskit-sqd-hpc?label=License)](LICENSE.txt)
+[![Tests](https://github.com/Qiskit/qiskit-sqd-hpc/actions/workflows/test_latest_versions.yml/badge.svg)](https://github.com/Qiskit/qiskit-sqd-hpc/actions/workflows/test_latest_versions.yml)
+[![Coverage](https://coveralls.io/repos/github/Qiskit/qiskit-sqd-hpc/badge.svg?branch=main)](https://coveralls.io/github/Qiskit/qiskit-sqd-hpc?branch=main)
 
-# qiskit-addon-sqd-hpc
+# qiskit-sqd-hpc
 
-This repository contains an HPC-ready implementation of the [Qiskit addon for Sample-based Quantum Diagonalization (SQD)](https://github.com/Qiskit/qiskit-addon-sqd).
+This repository contains an HPC-ready implementation of [Qiskit SQD](https://github.com/Qiskit/qiskit-sqd), a Python package for sample-based quantum diagonalization (SQD).
 
 ## Features
 
@@ -21,13 +21,13 @@ This repository contains an HPC-ready implementation of the [Qiskit addon for Sa
 - Able to integrate with the [sbd eigensolver](https://github.com/r-ccs-cms/sbd), which was developed at RIKEN to enable large-scale SQD calculations.  See the [Qiskit 2.2 C API demo repository](https://github.com/qiskit-community/qiskit-capi-demo), in which a single binary harnessing both OpenMP and MPI-level parallelism is compiled for an HPC cluster.
 - Cross-architecture, tested on x86_64 and ARMv8.  Cross-platform, tested on Linux, macOS, and Windows, using GCC, Clang, and MSVC.
 - Compile with exceptions enabled or disabled -- your choice.  [RTTI](https://en.wikipedia.org/wiki/Run-time_type_information) is optional, too.
-- Complete [API documentation](https://qiskit.github.io/qiskit-addon-sqd-hpc/).
+- Complete [API documentation](https://qiskit.github.io/qiskit-sqd-hpc/).
 - Fully tested, with a [test suite](test/) based on [doctest](https://github.com/doctest/doctest).
 - Performant, with a [micro-benchmark suite](benchmark/) based on [nanobench](https://github.com/martinus/nanobench).
 
 ## Documentation
 
-All documentation is available at https://qiskit.github.io/qiskit-addon-sqd-hpc/.
+All documentation is available at https://qiskit.github.io/qiskit-sqd-hpc/.
 
 ## How to build
 
@@ -59,7 +59,7 @@ To compile with both RTTI and exceptions disabled, one must pass the appropriate
 ```sh
 mkdir -p build
 cd build
-cmake .. -DCMAKE_CXX_FLAGS="-fno-rtti -fno-exceptions -DQKA_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS"
+cmake .. -DCMAKE_CXX_FLAGS="-fno-rtti -fno-exceptions -DQISKIT_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS"
 cmake --build . -t sqd_tests
 ```
 
@@ -89,23 +89,23 @@ We may occasionally make breaking changes in order to improve the user experienc
 When possible, we will keep old interfaces and mark them as deprecated, as long as they can co-exist with the
 new ones.
 Each substantial improvement, breaking change, or deprecation will be documented in the
-[release notes](https://qiskit.github.io/qiskit-addon-sqd-hpc/release-notes.html).
+[release notes](https://qiskit.github.io/qiskit-sqd-hpc/release-notes.html).
 
 ## Contributing
 
-The source code is available [on GitHub](https://github.com/Qiskit/qiskit-addon-sqd-hpc).
+The source code is available [on GitHub](https://github.com/Qiskit/qiskit-sqd-hpc).
 
-The developer guide is located at [CONTRIBUTING.md](https://github.com/Qiskit/qiskit-addon-sqd-hpc/blob/main/CONTRIBUTING.md)
+The developer guide is located at [CONTRIBUTING.md](https://github.com/Qiskit/qiskit-sqd-hpc/blob/main/CONTRIBUTING.md)
 in the root of this project's repository.
 By participating, you are expected to uphold Qiskit's [code of conduct](https://github.com/Qiskit/qiskit/blob/main/CODE_OF_CONDUCT.md).
 
-We use [GitHub issues](https://github.com/Qiskit/qiskit-addon-sqd-hpc/issues) for tracking requests and bugs.
+We use [GitHub issues](https://github.com/Qiskit/qiskit-sqd-hpc/issues) for tracking requests and bugs.
 
 ## License
 
 [Apache License 2.0](LICENSE.txt)
 
 This repository also vendors third-party code under separate, Apache-compatible
-licenses in `include/qiskit/addon/sqd/internal/vendor/`.  Each vendored file
+licenses in `include/qiskit/sqd/internal/vendor/`.  Each vendored file
 retains its own license header, and the bundled components are listed in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
