@@ -1,4 +1,4 @@
-///////////////////////// Qiskit::addon::sqd::internal::vendored::unordered_dense::{map, set} /////////////////////////
+///////////////////////// Qiskit::sqd::internal::vendored::unordered_dense::{map, set} /////////////////////////
 
 // A fast & densely stored hashmap and hashset.
 // Version 5.0.1
@@ -26,8 +26,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#ifndef QKA_SQD_VENDORED_UNORDERED_DENSE_H
-#define QKA_SQD_VENDORED_UNORDERED_DENSE_H
+#ifndef QISKIT_SQD_VENDORED_UNORDERED_DENSE_H
+#define QISKIT_SQD_VENDORED_UNORDERED_DENSE_H
 
 // see https://semver.org/spec/v2.0.0.html
 #define ANKERL_UNORDERED_DENSE_VERSION_MAJOR 5 // NOLINT(cppcoreguidelines-macro-usage) incompatible API changes
@@ -132,7 +132,7 @@
 #endif
 
 #if ANKERL_UNORDERED_DENSE_CPP_VERSION < 201703L
-#    error Qiskit::addon::sqd::internal::vendored::unordered_dense requires C++17 or higher
+#    error Qiskit::sqd::internal::vendored::unordered_dense requires C++17 or higher
 #else
 
 #    if !defined(ANKERL_UNORDERED_DENSE_STD_MODULE)
@@ -172,7 +172,7 @@
 
 #    endif
 
-namespace Qiskit::addon::sqd::internal::vendored::unordered_dense {
+namespace Qiskit::sqd::internal::vendored::unordered_dense {
 inline namespace ANKERL_UNORDERED_DENSE_NAMESPACE {
 
 namespace detail {
@@ -182,16 +182,16 @@ namespace detail {
 // make sure this is not inlined as it is slow and dramatically enlarges code, thus making other
 // inlinings more difficult. Throws are also generally the slow path.
 [[noreturn]] inline ANKERL_UNORDERED_DENSE_NOINLINE void on_error_key_not_found() {
-    throw std::out_of_range("Qiskit::addon::sqd::internal::vendored::unordered_dense::map::at(): key not found");
+    throw std::out_of_range("Qiskit::sqd::internal::vendored::unordered_dense::map::at(): key not found");
 }
 [[noreturn]] inline ANKERL_UNORDERED_DENSE_NOINLINE void on_error_bucket_overflow() {
-    throw std::overflow_error("Qiskit::addon::sqd::internal::vendored::unordered_dense: reached max bucket size, cannot increase size");
+    throw std::overflow_error("Qiskit::sqd::internal::vendored::unordered_dense: reached max bucket size, cannot increase size");
 }
 [[noreturn]] inline ANKERL_UNORDERED_DENSE_NOINLINE void on_error_too_many_elements() {
-    throw std::out_of_range("Qiskit::addon::sqd::internal::vendored::unordered_dense::map::replace(): too many elements");
+    throw std::out_of_range("Qiskit::sqd::internal::vendored::unordered_dense::map::replace(): too many elements");
 }
 [[noreturn]] inline ANKERL_UNORDERED_DENSE_NOINLINE void on_error_key_changed() {
-    throw std::logic_error("Qiskit::addon::sqd::internal::vendored::unordered_dense: an element's key changed after it was inserted; use replace_key()");
+    throw std::logic_error("Qiskit::sqd::internal::vendored::unordered_dense: an element's key changed after it was inserted; use replace_key()");
 }
 
 #    else
@@ -858,7 +858,7 @@ struct precomputed_hash {
 // forgetting to say so is the easy mistake:
 //
 //     template <class Key, class T>
-//     using my_map = Qiskit::addon::sqd::internal::vendored::unordered_dense::map<Key, T, require_avalanching<my_hash<Key>>>;
+//     using my_map = Qiskit::sqd::internal::vendored::unordered_dense::map<Key, T, require_avalanching<my_hash<Key>>>;
 //
 // Written into the alias rather than next to the hash so that the check is part of what the map
 // is, and survives my_hash being reimplemented without its marker.
@@ -869,10 +869,10 @@ template <typename Hash>
 struct require_avalanching : Hash {
     static_assert(hash_is_avalanching_v<Hash>,
                   "hash is not avalanching: give it 'using is_avalanching = void;', or specialize "
-                  "Qiskit::addon::sqd::internal::vendored::unordered_dense::hash_is_avalanching for it, or stop requiring it here");
+                  "Qiskit::sqd::internal::vendored::unordered_dense::hash_is_avalanching for it, or stop requiring it here");
     static_assert(!std::is_final_v<Hash>,
                   "hash is final, so it cannot be wrapped: specialize "
-                  "Qiskit::addon::sqd::internal::vendored::unordered_dense::hash_is_avalanching for it instead");
+                  "Qiskit::sqd::internal::vendored::unordered_dense::hash_is_avalanching for it instead");
 
     require_avalanching() = default;
 
@@ -895,7 +895,7 @@ struct require_avalanching : Hash {
 inline constexpr std::size_t default_segment_size_bytes = 4096;
 
 // Very much like std::deque, but faster for indexing (in most cases). As of now this doesn't implement the full std::vector
-// API, but merely what's necessary to work as an underlying container for Qiskit::addon::sqd::internal::vendored::unordered_dense::{map, set}.
+// API, but merely what's necessary to work as an underlying container for Qiskit::sqd::internal::vendored::unordered_dense::{map, set}.
 // It allocates blocks of equal size and puts them into the m_blocks vector. That means it can grow simply by adding a new
 // block to the back of m_blocks, and doesn't double its size like an std::vector. The disadvantage is that memory is not
 // linear and thus there is one more indirection necessary for indexing.
@@ -4368,7 +4368,7 @@ using segmented_set = detail::table<
 // see https://en.cppreference.com/w/cpp/language/class_template_argument_deduction
 
 } // namespace ANKERL_UNORDERED_DENSE_NAMESPACE
-} // namespace Qiskit::addon::sqd::internal::vendored::unordered_dense
+} // namespace Qiskit::sqd::internal::vendored::unordered_dense
 
 // std extensions /////////////////////////////////////////////////////////////
 
@@ -4383,9 +4383,9 @@ template <class Key,
           class Pred,
           bool IsSegmented>
 // NOLINTNEXTLINE(cert-dcl58-cpp)
-auto erase_if(Qiskit::addon::sqd::internal::vendored::unordered_dense::detail::table<Key, T, Hash, KeyEqual, AllocatorOrContainer, Bucket, IsSegmented>& map,
+auto erase_if(Qiskit::sqd::internal::vendored::unordered_dense::detail::table<Key, T, Hash, KeyEqual, AllocatorOrContainer, Bucket, IsSegmented>& map,
               Pred pred) -> std::size_t {
-    using map_t = Qiskit::addon::sqd::internal::vendored::unordered_dense::detail::table<Key, T, Hash, KeyEqual, AllocatorOrContainer, Bucket, IsSegmented>;
+    using map_t = Qiskit::sqd::internal::vendored::unordered_dense::detail::table<Key, T, Hash, KeyEqual, AllocatorOrContainer, Bucket, IsSegmented>;
 
     // going back to front because erase() invalidates the end iterator
     auto const old_size = map.size();

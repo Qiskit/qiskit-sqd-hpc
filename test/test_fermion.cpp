@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#include "qiskit/addon/sqd/fermion.hpp"
+#include "qiskit/sqd/fermion.hpp"
 
 #include <bitset>
 #include <unordered_set>
@@ -20,7 +20,7 @@
 
 #include "doctest.h"
 
-using Qiskit::addon::sqd::internal::HalfSize;
+using Qiskit::sqd::internal::HalfSize;
 
 TEST_CASE_TEMPLATE(
     "Bitstrings to CI strings", BitstringType, std::bitset<6>, boost::dynamic_bitset<>
@@ -34,7 +34,7 @@ TEST_CASE_TEMPLATE(
     set_bitset(N, bs, 0b101011);
     bitstrings.push_back(std::move(bs));
     const auto ci_strings =
-        Qiskit::addon::sqd::bitstrings_to_ci_strings_symmetrize_spin(bitstrings);
+        Qiskit::sqd::bitstrings_to_ci_strings_symmetrize_spin(bitstrings);
     std::unordered_set<HalfSize<BitstringType>> expected;
     HalfSize<BitstringType> bs2;
     set_bitset(N / 2, bs2, 0b011);

@@ -31,7 +31,7 @@
 
 #include "doctest.h"
 
-#include "qiskit/addon/sqd/internal/sample-without-replacement.hpp"
+#include "qiskit/sqd/internal/sample-without-replacement.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -42,7 +42,7 @@
 #include <random>
 #include <vector>
 
-using Qiskit::addon::sqd::internal::NoReplacementSampler;
+using Qiskit::sqd::internal::NoReplacementSampler;
 
 using Outcome = std::vector<std::size_t>; // sorted selected indices
 
@@ -282,7 +282,7 @@ TEST_CASE("NoReplacementSampler draws each nonzero index exactly once")
 }
 // Gated on finite math: -ffinite-math-only makes `std::isinf` unusable, and the
 // precondition below depends on it.
-#if !QKA_SQD_FINITE_MATH_ONLY
+#if !QISKIT_SQD_FINITE_MATH_ONLY
 // Weights that are individually finite but whose *sum* overflows to infinity.
 // The previous `std::discrete_distribution` sampler could not draw from such a
 // vector at all: it normalizes by the sum, so an infinite sum made every
@@ -341,4 +341,4 @@ TEST_CASE("NoReplacementSampler draws from weights whose sum overflows")
         CHECK(finite_sampler(rng) < ok.size());
     }
 }
-#endif // !QKA_SQD_FINITE_MATH_ONLY
+#endif // !QISKIT_SQD_FINITE_MATH_ONLY

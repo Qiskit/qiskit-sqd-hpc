@@ -92,7 +92,7 @@ rm -rf build && cmake -S . -B build -G Ninja -DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX
 
 # no exceptions / no RTTI
 rm -rf build && cmake -S . -B build -G Ninja \
-  -DCMAKE_CXX_FLAGS="-fno-rtti -fno-exceptions -DQKA_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS=1" \
+  -DCMAKE_CXX_FLAGS="-fno-rtti -fno-exceptions -DQISKIT_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS=1" \
   && cmake --build build -j8 --target sqd_tests && ./build/sqd_tests
 ```
 

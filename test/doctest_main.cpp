@@ -13,7 +13,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 
-#if QKA_SQD_DISABLE_EXCEPTIONS
+#if QISKIT_SQD_DISABLE_EXCEPTIONS
 #include <exception>
 #include <iostream>
 
@@ -36,4 +36,4 @@ void throw_exception(std::exception const &e, boost::source_location const &loc)
 
 } // namespace boost
 
-#endif // QKA_SQD_DISABLE_EXCEPTIONS
+#endif // QISKIT_SQD_DISABLE_EXCEPTIONS

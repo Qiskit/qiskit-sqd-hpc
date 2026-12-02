@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#include "qiskit/addon/sqd/subsampling.hpp"
+#include "qiskit/sqd/subsampling.hpp"
 
 #include "doctest.h"
 
@@ -37,7 +37,7 @@ TEST_CASE_TEMPLATE(
     std::mt19937 rng;
     constexpr auto samples_per_batch = 4;
     constexpr auto num_batches = 2;
-    auto batches = Qiskit::addon::sqd::subsample_multiple_batches(
+    auto batches = Qiskit::sqd::subsample_multiple_batches(
         bitstrings, weights, samples_per_batch, num_batches, rng
     );
     CHECK(batches.size() == num_batches);

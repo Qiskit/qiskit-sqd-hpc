@@ -27,7 +27,7 @@
 // The philox rows must match.  The mt19937 rows are expected to differ, since an
 // ordinary engine is seeded per thread rather than keyed per item.
 
-#include "qiskit/addon/sqd/configuration_recovery.hpp"
+#include "qiskit/sqd/configuration_recovery.hpp"
 
 #include <array>
 #include <bitset>
@@ -62,9 +62,8 @@ void dump(const char *label)
     // the same starting state.  (bugprone-random-generator-seed is disabled for
     // this directory in tools/.clang-tidy.)
     RNGType rng(2024u);
-    const auto result = Qiskit::addon::sqd::recover_configurations(
-        bitstrings, probs, occs, {2, 2}, rng
-    );
+    const auto result =
+        Qiskit::sqd::recover_configurations(bitstrings, probs, occs, {2, 2}, rng);
     for (std::size_t i = 0; i < result.first.size(); ++i) {
         std::printf(
             "%s %s %.17g\n", label, result.first[i].to_string().c_str(),
