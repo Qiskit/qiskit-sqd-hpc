@@ -14,7 +14,7 @@
 
 #include <nanobench.h>
 
-#include "qiskit/addon/sqd/subsampling.hpp"
+#include "qiskit/sqd/subsampling.hpp"
 
 #include "../test/bitset_compat.hpp"
 
@@ -33,7 +33,7 @@ static void benchmark_with_bitset(ankerl::nanobench::Bench &bench)
     for (int num_batches : {2, 10, 25}) {
         std::vector<decltype(bitstrings)> batches;
         bench.complexityN(num_batches).run("multiple_batches", [&] {
-            Qiskit::addon::sqd::subsample_multiple_batches(
+            Qiskit::sqd::subsample_multiple_batches(
                 batches, bitstrings, weights, samples_per_batch, num_batches, rng
             );
         });
@@ -48,8 +48,8 @@ void benchmark_subsampling(ankerl::nanobench::Bench &bench)
     bench.title(std::string("Subsampling w/ boost::dynamic_bitset"));
     benchmark_with_bitset<boost::dynamic_bitset<>, 4>(bench);
 
-#if !QKA_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
+#if !QISKIT_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
     bench.title("Subsampling with Bitset2::bitset2");
     benchmark_with_bitset<Bitset2::bitset2<4>, 4>(bench);
-#endif // !QKA_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
+#endif // !QISKIT_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
 }

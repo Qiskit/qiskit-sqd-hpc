@@ -10,7 +10,7 @@ retains its upstream license header.
 - **Version:** 5.0.1
 - **Upstream:** <https://github.com/martinus/unordered_dense>
 - **License:** MIT
-- **Bundled at:** `include/qiskit/addon/sqd/internal/vendor/unordered_dense/`
+- **Bundled at:** `include/qiskit/sqd/internal/vendor/unordered_dense/`
 - **Provenance:** vendored (rather than depended on externally) so that the
   header-only library depends only on the C++ standard library while still
   providing a fast hash map by default.  The upstream sources are unmodified

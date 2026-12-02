@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#ifndef QISKIT_ADDON_SQD_INTERNAL_PARALLEL_RNG_HPP_
-#define QISKIT_ADDON_SQD_INTERNAL_PARALLEL_RNG_HPP_
+#ifndef QISKIT_SQD_INTERNAL_PARALLEL_RNG_HPP_
+#define QISKIT_SQD_INTERNAL_PARALLEL_RNG_HPP_
 
 // Helpers for giving each unit of parallel work its own independent random
 // stream, so a shared generator need not be serialized across threads.
@@ -57,9 +57,6 @@
 #include <utility>
 
 namespace Qiskit
-{
-
-namespace addon
 {
 
 namespace sqd
@@ -422,8 +419,6 @@ constexpr std::size_t max_substreams() noexcept
 
 } // namespace sqd
 
-} // namespace addon
-
 } // namespace Qiskit
 
-#endif // QISKIT_ADDON_SQD_INTERNAL_PARALLEL_RNG_HPP_
+#endif // QISKIT_SQD_INTERNAL_PARALLEL_RNG_HPP_

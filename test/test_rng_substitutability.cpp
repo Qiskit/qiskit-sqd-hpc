@@ -27,9 +27,9 @@
 
 #include "mock_cbrng.hpp"
 
-#include "qiskit/addon/sqd/configuration_recovery.hpp"
-#include "qiskit/addon/sqd/internal/parallel-rng.hpp"
-#include "qiskit/addon/sqd/subsampling.hpp"
+#include "qiskit/sqd/configuration_recovery.hpp"
+#include "qiskit/sqd/internal/parallel-rng.hpp"
+#include "qiskit/sqd/subsampling.hpp"
 
 #include <algorithm>
 #include <array>
@@ -42,8 +42,8 @@
 #include <utility>
 #include <vector>
 
-using Qiskit::addon::sqd::recover_configurations;
-using Qiskit::addon::sqd::subsample_multiple_batches;
+using Qiskit::sqd::recover_configurations;
+using Qiskit::sqd::subsample_multiple_batches;
 
 namespace
 {
@@ -126,7 +126,7 @@ std::pair<std::vector<std::bitset<8>>, std::vector<double>> run_recover(RNGType 
 // compiles and produces valid output, so only a static_assert catches it.
 namespace
 {
-namespace tr = Qiskit::addon::sqd::internal;
+namespace tr = Qiskit::sqd::internal;
 
 // The two mocks are the regression test for the address-of detection bug: both
 // were reported as *not* counter-based before the call-expression probe.
@@ -328,7 +328,7 @@ keyed_streams(std::uint64_t base_seed, StreamSpec spec)
     out.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
         RNGType engine(1u);
-        Qiskit::addon::sqd::internal::key_counter_based_rng(engine, base_seed, i);
+        Qiskit::sqd::internal::key_counter_based_rng(engine, base_seed, i);
         std::vector<typename RNGType::result_type> s;
         s.reserve(draws);
         for (std::size_t d = 0; d < draws; ++d) {
@@ -458,7 +458,7 @@ TEST_CASE_TEMPLATE_DEFINE(
     constexpr std::uint64_t seed_a = 65336;
     constexpr std::uint64_t seed_b = 81207;
 
-    namespace tr = Qiskit::addon::sqd::internal;
+    namespace tr = Qiskit::sqd::internal;
 
     // Precondition 1: truncation really does collide these seeds, so a fold that
     // ignored `word_size` would alias them.  If a future change to the mixer breaks
@@ -520,11 +520,9 @@ TEST_CASE("per-thread seeds give each thread a distinct stream")
     for (int tid = 0; tid < num_threads; ++tid) {
         std::mt19937 rng;
         rng.seed(
-            static_cast<std::mt19937::result_type>(
-                Qiskit::addon::sqd::internal::thread_seed(
-                    base_seed, static_cast<std::uint64_t>(tid)
-                )
-            )
+            static_cast<std::mt19937::result_type>(Qiskit::sqd::internal::thread_seed(
+                base_seed, static_cast<std::uint64_t>(tid)
+            ))
         );
         constexpr int depth = 16;
         std::vector<std::uint_fast32_t> draws;
@@ -633,7 +631,7 @@ run_recover_n(RNGType &rng, std::size_t count)
 
 TEST_CASE("max_substreams reports the engine's addressable capacity")
 {
-    namespace tr = Qiskit::addon::sqd::internal;
+    namespace tr = Qiskit::sqd::internal;
 
     // 8-bit words: 256 substreams, small enough to exceed in a test.
     static_assert(tr::key_bits_of<MockCBRNGTinyWord>::value == 8, "");
@@ -653,12 +651,12 @@ TEST_CASE("max_substreams reports the engine's addressable capacity")
     CHECK(tr::max_substreams<MockCBRNGTemplate>() == 0);
 }
 
-// Gated on exceptions: with QKA_SQD_DISABLE_EXCEPTIONS the throw macros call
+// Gated on exceptions: with QISKIT_SQD_DISABLE_EXCEPTIONS the throw macros call
 // std::terminate(), which cannot be caught by design.
-#if !QKA_SQD_DISABLE_EXCEPTIONS
+#if !QISKIT_SQD_DISABLE_EXCEPTIONS
 TEST_CASE("recover_configurations rejects more work items than the engine can key")
 {
-    namespace tr = Qiskit::addon::sqd::internal;
+    namespace tr = Qiskit::sqd::internal;
     constexpr std::size_t capacity = tr::max_substreams<MockCBRNGTinyWord>();
     static_assert(capacity == 256, "this case assumes an 8-bit counter word");
 
@@ -702,7 +700,7 @@ TEST_CASE("recover_configurations rejects more work items than the engine can ke
         CHECK(bs.size() >= 1);
     }
 }
-#endif // !QKA_SQD_DISABLE_EXCEPTIONS
+#endif // !QISKIT_SQD_DISABLE_EXCEPTIONS
 
 // `substream_keying` is the documented specialization point for an engine whose
 // counter is shaped or ordered differently, so a user can reach it.  These cases
@@ -724,8 +722,6 @@ class MockCBRNGCustomKeyed : public MockCBRNGTemplate
 } // namespace
 
 namespace Qiskit
-{
-namespace addon
 {
 namespace sqd
 {
@@ -764,12 +760,11 @@ struct substream_keying<MockCBRNGCustomKeyed> {
 
 } // namespace internal
 } // namespace sqd
-} // namespace addon
 } // namespace Qiskit
 
 TEST_CASE("a substream_keying specialization displaces the default")
 {
-    namespace tr = Qiskit::addon::sqd::internal;
+    namespace tr = Qiskit::sqd::internal;
 
     // The specialization must not change how the engine is classified: it is the
     // keying that is being replaced, not the detection.

@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 #include "doctest.h"
-#include "qiskit/addon/sqd/configuration_recovery.hpp"
+#include "qiskit/sqd/configuration_recovery.hpp"
 
 #include <array>
 #include <bitset>
@@ -22,9 +22,9 @@
 
 #include "bitset_compat.hpp"
 
-using Qiskit::addon::sqd::recover_configurations;
+using Qiskit::sqd::recover_configurations;
 
-#if !QKA_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
+#if !QISKIT_SQD_DISABLE_EXCEPTIONS && !(_MSVC_LANG == 202002L)
 #define BITSET2_IF_AVAILABLE , Bitset2::bitset2<4>
 #else
 #define BITSET2_IF_AVAILABLE
@@ -54,9 +54,9 @@ TEST_CASE_TEMPLATE(
     CHECK(true); // FIXME
 }
 
-TEST_CASE("Configuration recovery tests from python addon")
+TEST_CASE("Configuration recovery tests from the Python package")
 {
-    // https://github.com/Qiskit/qiskit-addon-sqd/blob/main/test/test_configuration_recovery.py
+    // https://github.com/Qiskit/qiskit-sqd/blob/main/test/test_configuration_recovery.py
     std::mt19937_64 rng;
     SUBCASE("Empty test")
     {
@@ -133,12 +133,12 @@ TEST_CASE("Configuration recovery tests from python addon")
     }
     SUBCASE("All input probabilities are zero.")
     {
-        // See https://github.com/Qiskit/qiskit-addon-sqd-hpc/issues/33.  When
+        // See https://github.com/Qiskit/qiskit-sqd-hpc/issues/33.  When
         // every input probability is zero, the recovered probabilities sum to
         // zero, and internal::_normalize must skip the division rather than
         // produce NaNs.  (The flip weights here are nonzero, so this exercises
         // only output normalization.  The division by zero in
-        // https://github.com/Qiskit/qiskit-addon-sqd/issues/274 cannot arise
+        // https://github.com/Qiskit/qiskit-sqd/issues/274 cannot arise
         // here, since this port never normalizes flip weights; it passes the
         // raw weights to NoReplacementSampler.)
         constexpr auto num_orbs = 4;
@@ -180,7 +180,7 @@ TEST_CASE("Configuration recovery tests from python addon")
     }
     SUBCASE("No orbital is eligible to flip")
     {
-        // See https://github.com/Qiskit/qiskit-addon-sqd-hpc/issues/64.  Fully
+        // See https://github.com/Qiskit/qiskit-sqd-hpc/issues/64.  Fully
         // saturated occupancies drive every 1-to-0 flip probability to zero
         // (density_s == 0, so _p_flip_1_to_0(0.0, 1.0) == 0.0), while the target
         // Hamming weight of zero asks for two flips.  No orbital is eligible, so
@@ -227,7 +227,7 @@ TEST_CASE_TEMPLATE(
     BitstringType bs, bs_expected;
     set_bitset(N, bs, 93);
     set_bitset(N, bs_expected, 5);
-    Qiskit::addon::sqd::internal::mask_lower_n_bits_inplace(bs, 3);
+    Qiskit::sqd::internal::mask_lower_n_bits_inplace(bs, 3);
     CHECK(bs == bs_expected);
 }
 
@@ -249,9 +249,9 @@ TEST_CASE_TEMPLATE(
 //     weights, which libstdc++ aborts on wherever __glibcxx_assert is live --
 //     including an ordinary -O0 build, not only a hardened one.
 //
-// Gated only on exceptions being available: with QKA_SQD_DISABLE_EXCEPTIONS the
+// Gated only on exceptions being available: with QISKIT_SQD_DISABLE_EXCEPTIONS the
 // throw macros call std::terminate(), which cannot be caught by design.
-#if !QKA_SQD_DISABLE_EXCEPTIONS
+#if !QISKIT_SQD_DISABLE_EXCEPTIONS
 TEST_CASE("recover_configurations rejects an uncorrectable bitstring up front")
 {
     constexpr unsigned int num_orbs = 6;
@@ -297,7 +297,7 @@ TEST_CASE("recover_configurations still corrects when zero weights leave enough 
     REQUIRE(result.first.size() == 1);
     CHECK(result.first[0].count() == 2); // reached the target Hamming weight
 }
-#endif // !QKA_SQD_DISABLE_EXCEPTIONS
+#endif // !QISKIT_SQD_DISABLE_EXCEPTIONS
 
 #if defined(_OPENMP)
 

@@ -1,6 +1,6 @@
 # Developer guide
 
-Development of the `qiskit-addon-sqd-hpc` package takes place [on GitHub](https://github.com/Qiskit/qiskit-addon-sqd-hpc).
+Development of the `qiskit-sqd-hpc` package takes place [on GitHub](https://github.com/Qiskit/qiskit-sqd-hpc).
 The [Contributing to Qiskit](https://github.com/Qiskit/qiskit/blob/main/CONTRIBUTING.md) guide may serve as a
 useful starting point, as this package is designed to be used with [Qiskit].
 

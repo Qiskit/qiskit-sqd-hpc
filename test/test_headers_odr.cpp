@@ -17,9 +17,9 @@
 // TU alongside the others fails with a multiple-definition error.  It carries
 // no test cases of its own; building and linking is the check.
 
-#include "qiskit/addon/sqd/bitset_full.hpp"
-#include "qiskit/addon/sqd/configuration_recovery.hpp"
-#include "qiskit/addon/sqd/fermion.hpp"
-#include "qiskit/addon/sqd/postselection.hpp"
-#include "qiskit/addon/sqd/subsampling.hpp"
-#include "qiskit/addon/sqd/support/boost_dynamic_bitset.hpp"
+#include "qiskit/sqd/bitset_full.hpp"
+#include "qiskit/sqd/configuration_recovery.hpp"
+#include "qiskit/sqd/fermion.hpp"
+#include "qiskit/sqd/postselection.hpp"
+#include "qiskit/sqd/subsampling.hpp"
+#include "qiskit/sqd/support/boost_dynamic_bitset.hpp"

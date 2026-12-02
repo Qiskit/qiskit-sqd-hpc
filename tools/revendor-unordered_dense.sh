@@ -1,10 +1,10 @@
 #!/bin/bash
 #
 # Re-vendor ankerl::unordered_dense into
-# include/qiskit/addon/sqd/internal/vendor/unordered_dense/.
+# include/qiskit/sqd/internal/vendor/unordered_dense/.
 #
 # This library is vendored (rather than required as an external dependency) so
-# that the header-only qiskit-addon-sqd library depends only on the C++ standard
+# that the header-only qiskit-sqd-hpc library depends only on the C++ standard
 # library, while still giving every consumer the faster hash map by default.
 #
 # To avoid namespace and include-guard collisions with a downstream project that
@@ -30,7 +30,7 @@ BASE_URL="https://raw.githubusercontent.com/martinus/unordered_dense/${VERSION}/
 # This script lives in tools/; the vendored headers live under include/.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-VENDOR_DIR="${REPO_ROOT}/include/qiskit/addon/sqd/internal/vendor/unordered_dense"
+VENDOR_DIR="${REPO_ROOT}/include/qiskit/sqd/internal/vendor/unordered_dense"
 cd "${VENDOR_DIR}"
 
 # --- Fetch pristine upstream headers ----------------------------------------
@@ -50,15 +50,15 @@ done
 #    boundaries so we do not corrupt sibling macros that share the prefix
 #    (ANKERL_UNORDERED_DENSE_HAS_SSE, ..._HAS_NEON, ..._HASH_STATICCAST, etc.).
 
-NEW_NS='Qiskit::addon::sqd::internal::vendored::unordered_dense'
+NEW_NS='Qiskit::sqd::internal::vendored::unordered_dense'
 
 sed -i \
     -e "s/ankerl::unordered_dense/${NEW_NS}/g" \
-    -e 's/\bANKERL_UNORDERED_DENSE_H\b/QKA_SQD_VENDORED_UNORDERED_DENSE_H/g' \
+    -e 's/\bANKERL_UNORDERED_DENSE_H\b/QISKIT_SQD_VENDORED_UNORDERED_DENSE_H/g' \
     unordered_dense.h
 
 sed -i \
-    -e 's/\bANKERL_STL_H\b/QKA_SQD_VENDORED_UNORDERED_DENSE_STL_H/g' \
+    -e 's/\bANKERL_STL_H\b/QISKIT_SQD_VENDORED_UNORDERED_DENSE_STL_H/g' \
     stl.h
 
 echo "Re-vendored ankerl::unordered_dense ${VERSION} as ${NEW_NS}"

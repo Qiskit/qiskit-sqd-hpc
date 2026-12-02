@@ -1,6 +1,6 @@
 // This code is part of Qiskit.
 //
-// (C) Copyright IBM 2025.
+// (C) Copyright IBM 2026.
 //
 // This code is licensed under the Apache License, Version 2.0. You may
 // obtain a copy of this license in the LICENSE.txt file in the root directory
@@ -13,9 +13,23 @@
 #ifndef QISKIT_ADDON_SQD_BITSET_FULL_HPP_
 #define QISKIT_ADDON_SQD_BITSET_FULL_HPP_
 
-/// Interfaces/utilities for supporting a variety of bitset types.
+// #warning is standard only since C++23; MSVC uses #pragma message instead.
+// clang-format off
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma message("warning: qiskit/addon/sqd/bitset_full.hpp is deprecated and will be removed no sooner than qiskit-sqd-hpc 0.2.0.  Include qiskit/sqd/bitset_full.hpp and use namespace Qiskit::sqd instead.")
+#else
+#warning "qiskit/addon/sqd/bitset_full.hpp is deprecated and will be removed no sooner than qiskit-sqd-hpc 0.2.0.  Include qiskit/sqd/bitset_full.hpp and use namespace Qiskit::sqd instead."
+#endif
+// clang-format on
 
-#include "qiskit/addon/sqd/internal/bitset_common.hpp"
-#include "qiskit/addon/sqd/support/boost_dynamic_bitset.hpp"
+#include "qiskit/sqd/bitset_full.hpp"
+
+namespace Qiskit
+{
+namespace addon
+{
+namespace sqd = ::Qiskit::sqd;
+} // namespace addon
+} // namespace Qiskit
 
 #endif // QISKIT_ADDON_SQD_BITSET_FULL_HPP_

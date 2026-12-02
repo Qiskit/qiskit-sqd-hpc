@@ -10,8 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-#ifndef QISKIT_ADDON_SQD_BITSET_COMMON_HPP_
-#define QISKIT_ADDON_SQD_BITSET_COMMON_HPP_
+#ifndef QISKIT_SQD_BITSET_COMMON_HPP_
+#define QISKIT_SQD_BITSET_COMMON_HPP_
 
 /// Interfaces/utilities for supporting a variety of bitset types.
 
@@ -20,9 +20,6 @@
 #include <cstddef>
 
 namespace Qiskit
-{
-
-namespace addon
 {
 
 namespace sqd
@@ -59,8 +56,6 @@ std::array<HalfSize<std::bitset<N>>, 2> split_bitstring(const std::bitset<N> &bi
 
 } // namespace sqd
 
-} // namespace addon
-
 } // namespace Qiskit
 
-#endif // QISKIT_ADDON_SQD_BITSET_COMMON_HPP_
+#endif // QISKIT_SQD_BITSET_COMMON_HPP_

@@ -37,7 +37,7 @@ jobs:
         run: >-
           cmake -S . -B build
           -DCMAKE_VERBOSE_MAKEFILE:BOOL=ON
-          -DCMAKE_CXX_FLAGS="-fno-rtti -fno-exceptions -DQKA_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS"
+          -DCMAKE_CXX_FLAGS="-fno-rtti -fno-exceptions -DQISKIT_SQD_DISABLE_EXCEPTIONS=1 -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS"
           ${{ matrix.compiler != 'MSVC' && '-G Ninja' || '' }}
           ${{ matrix.compiler && format('-DCMAKE_CXX_COMPILER={0}', matrix.compiler) }}
           ${{ matrix.cxx_standard && format('-DCMAKE_CXX_STANDARD={0}', matrix.cxx_standard) }}
