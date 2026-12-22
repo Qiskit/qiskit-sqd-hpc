@@ -400,6 +400,91 @@ TEST_CASE("recover_configurations still corrects when zero weights leave enough 
     REQUIRE(result.first.size() == 1);
     CHECK(result.first[0].count() == 2); // reached the target Hamming weight
 }
+
+// The spinless counterparts of the two cases above.  The reachability check is
+// shared, so it must behave the same for a single species: a bit whose weight is
+// exactly 0.0 is eligible to flip but can never be chosen, and the target is
+// reachable only if enough nonzero-weight eligible bits remain.
+//
+// With occupancies {0.0, 0.0, 0.5, 0.5} and a density of at least 0.5,
+// _p_flip_0_to_1 gives orbitals 0 and 1 weight exactly 0.0 (occupancy below the
+// density) and orbitals 2 and 3 a small positive weight.  Symmetrically for
+// 1-to-0 flips with occupancies {1.0, 1.0, 0.5, 0.5}: occupancy 1.0 gives weight
+// exactly 0.0.
+TEST_CASE("Spinless recovery rejects an uncorrectable bitstring up front")
+{
+    using Bits = std::bitset<4>;
+    const std::vector<double> probs{1.0};
+    std::mt19937 rng(1234u);
+
+    SUBCASE("Adding particles: too few nonzero-weight zeros")
+    {
+        // Three particles needed, but only orbitals 2 and 3 can be chosen.
+        const std::vector<double> occs{0.0, 0.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK_THROWS_WITH_AS(
+            [[maybe_unused]] const auto unused =
+                recover_configurations(bitstrings, probs, occs, 3, rng),
+            "Cannot draw more samples than number of nonzero weights.",
+            std::runtime_error
+        );
+    }
+    SUBCASE("Removing particles: too few nonzero-weight ones")
+    {
+        // One particle kept means three removed, but only orbitals 2 and 3 can be
+        // chosen.
+        const std::vector<double> occs{1.0, 1.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b1111)};
+        CHECK_THROWS_WITH_AS(
+            [[maybe_unused]] const auto unused =
+                recover_configurations(bitstrings, probs, occs, 1, rng),
+            "Cannot draw more samples than number of nonzero weights.",
+            std::runtime_error
+        );
+    }
+    SUBCASE("Every eligible weight is zero")
+    {
+        // The weight vector handed to the sampler is entirely zero.
+        const std::vector<double> occs(4, 0.0);
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK_THROWS_WITH_AS(
+            [[maybe_unused]] const auto unused =
+                recover_configurations(bitstrings, probs, occs, 1, rng),
+            "Cannot draw more samples than number of nonzero weights.",
+            std::runtime_error
+        );
+    }
+}
+
+TEST_CASE("Spinless recovery still corrects when zero weights leave enough bits")
+{
+    using Bits = std::bitset<4>;
+    const std::vector<double> probs{1.0};
+    std::mt19937 rng(1234u);
+
+    SUBCASE("Adding particles")
+    {
+        // Two particles needed, and exactly two orbitals (2 and 3) carry weight,
+        // so the outcome is forced.
+        const std::vector<double> occs{0.0, 0.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        const auto result = recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0] == Bits(0b1100));
+        CHECK(result.second == std::vector<double>{1.0});
+    }
+    SUBCASE("Removing particles")
+    {
+        // Two particles kept means two removed, and exactly two orbitals (2 and 3)
+        // carry weight, so the outcome is forced.
+        const std::vector<double> occs{1.0, 1.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b1111)};
+        const auto result = recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0] == Bits(0b0011));
+        CHECK(result.second == std::vector<double>{1.0});
+    }
+}
 #endif // !QISKIT_SQD_DISABLE_EXCEPTIONS
 
 #if defined(_OPENMP)

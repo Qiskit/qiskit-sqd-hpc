@@ -536,7 +536,10 @@ template <
 /// @param[in] probabilities A 1D array specifying a probability distribution over
 ///     the bitstrings.  Must contain the same number of elements as `bitstrings`.
 /// @param[in] avg_occupancies The mean occupancy of each orbital.  Its size must
-///     equal the size of a single bitstring.
+///     equal the size of a single bitstring.  `avg_occupancies[j]` is the
+///     occupancy of the orbital stored in bit `j` of each bitstring, i.e.
+///     `bitstring[j]`, where bit 0 is the least-significant bit (the rightmost
+///     one when the bitstring is written out).
 /// @param[in] num_particles The number of particles in the system.
 /// @param[in,out] rng Random number generator.
 ///
