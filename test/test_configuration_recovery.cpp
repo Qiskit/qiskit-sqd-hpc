@@ -264,6 +264,109 @@ TEST_CASE("Configuration recovery tests from the Python package")
 }
 
 TEST_CASE_TEMPLATE(
+    "Spinless configuration recovery", BitstringType, std::bitset<4>,
+    boost::dynamic_bitset<> BITSET2_IF_AVAILABLE
+)
+{
+    constexpr auto N = 4;
+    std::mt19937_64 rng;
+    SUBCASE("Only the total Hamming weight is conserved")
+    {
+        // A spinful recovery with one electron per species would move a bit
+        // from the right half to the left; the spinless one leaves it alone.
+        BitstringType bs;
+        set_bitset(N, bs, 0b0011);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs(N, 0.5);
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == bs);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Zeros to ones, guided by occupancies")
+    {
+        BitstringType bs, expected;
+        set_bitset(N, bs, 0b0000);
+        set_bitset(N, expected, 0b0100);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs{0.0, 0.0, 1.0, 0.0};
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, 1, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == expected);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Ones to zeros, guided by occupancies")
+    {
+        BitstringType bs, expected;
+        set_bitset(N, bs, 0b1111);
+        set_bitset(N, expected, 0b1011);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs{1.0, 1.0, 0.0, 1.0};
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, 3, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == expected);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Duplicates are merged and probabilities normalized")
+    {
+        BitstringType bs0, bs1, expected;
+        set_bitset(N, bs0, 0b0000);
+        set_bitset(N, bs1, 0b1111);
+        set_bitset(N, expected, 0b1111);
+        const std::vector<BitstringType> bitstrings{bs0, bs1};
+        const std::vector<double> probs{1.0, 3.0};
+        const std::vector<double> occs(N, 1.0);
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, N, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == expected);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Too many particles")
+    {
+        BitstringType bs;
+        set_bitset(N, bs, 0);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs(N, 1.0);
+        CHECK_THROWS_AS(
+            std::ignore = recover_configurations(bitstrings, probs, occs, N + 1, rng),
+            std::invalid_argument
+        );
+    }
+    SUBCASE("Bitstring length does not match occupancies")
+    {
+        BitstringType bs;
+        set_bitset(N, bs, 0);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs(N / 2, 1.0);
+        CHECK_THROWS_AS(
+            std::ignore = recover_configurations(bitstrings, probs, occs, 1, rng),
+            std::invalid_argument
+        );
+    }
+    SUBCASE("Probabilities length does not match bitstrings")
+    {
+        BitstringType bs;
+        set_bitset(N, bs, 0);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0, 1.0};
+        const std::vector<double> occs(N, 1.0);
+        CHECK_THROWS_AS(
+            std::ignore = recover_configurations(bitstrings, probs, occs, 1, rng),
+            std::invalid_argument
+        );
+    }
+}
+
+TEST_CASE_TEMPLATE(
     "Bit manipulation", BitstringType, std::bitset<7>, boost::dynamic_bitset<>
 )
 {
@@ -391,6 +494,88 @@ TEST_CASE("recover_configurations still corrects when zero weights leave enough 
     const auto result = recover_configurations(bitstrings, probs, occs, {1, 1}, rng);
     REQUIRE(result.first.size() == 1);
     CHECK(result.first[0].count() == 2); // reached the target Hamming weight
+}
+
+// The spinless counterparts of the uniform-fill cases above.  A bit whose weight
+// is exactly 0.0 is eligible to flip but is never chosen by weight; flips that
+// cannot be chosen by weight are chosen uniformly instead.
+//
+// With occupancies {0.0, 0.0, 0.5, 0.5} and a density of at least 0.5,
+// _p_flip_0_to_1 gives orbitals 0 and 1 weight exactly 0.0 (occupancy below the
+// density) and orbitals 2 and 3 a small positive weight.  Symmetrically for
+// 1-to-0 flips with occupancies {1.0, 1.0, 0.5, 0.5}: occupancy 1.0 gives weight
+// exactly 0.0.
+TEST_CASE("Spinless recovery fills flips that weights cannot choose")
+{
+    using Bits = std::bitset<4>;
+    const std::vector<double> probs{1.0};
+    std::mt19937 rng(1234u);
+
+    SUBCASE("Adding particles: too few nonzero-weight zeros")
+    {
+        // Three particles needed, but only orbitals 2 and 3 carry weight.
+        const std::vector<double> occs{0.0, 0.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK(num_uniform_flips(bitstrings, occs, 3) == std::vector<std::uint64_t>{1});
+        const auto result = recover_configurations(bitstrings, probs, occs, 3, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0].count() == 3);
+        CHECK((result.first[0] & Bits(0b1100)) == Bits(0b1100));
+    }
+    SUBCASE("Removing particles: too few nonzero-weight ones")
+    {
+        // One particle kept means three removed, but only orbitals 2 and 3 carry
+        // weight.
+        const std::vector<double> occs{1.0, 1.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b1111)};
+        CHECK(num_uniform_flips(bitstrings, occs, 1) == std::vector<std::uint64_t>{1});
+        const auto result = recover_configurations(bitstrings, probs, occs, 1, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0].count() == 1);
+        CHECK((result.first[0] & Bits(0b1100)) == Bits(0b0000));
+    }
+    SUBCASE("Every eligible weight is zero")
+    {
+        // No flip can be chosen by weight; the one needed is chosen uniformly.
+        const std::vector<double> occs(4, 0.0);
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK(num_uniform_flips(bitstrings, occs, 1) == std::vector<std::uint64_t>{1});
+        const auto result = recover_configurations(bitstrings, probs, occs, 1, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0].count() == 1);
+    }
+}
+
+TEST_CASE("Spinless recovery is guided entirely by weight when enough bits carry it")
+{
+    using Bits = std::bitset<4>;
+    const std::vector<double> probs{1.0};
+    std::mt19937 rng(1234u);
+
+    SUBCASE("Adding particles")
+    {
+        // Two particles needed, and exactly two orbitals (2 and 3) carry weight,
+        // so the outcome is forced.
+        const std::vector<double> occs{0.0, 0.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK(num_uniform_flips(bitstrings, occs, 2) == std::vector<std::uint64_t>{0});
+        const auto result = recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0] == Bits(0b1100));
+        CHECK(result.second == std::vector<double>{1.0});
+    }
+    SUBCASE("Removing particles")
+    {
+        // Two particles kept means two removed, and exactly two orbitals (2 and 3)
+        // carry weight, so the outcome is forced.
+        const std::vector<double> occs{1.0, 1.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b1111)};
+        CHECK(num_uniform_flips(bitstrings, occs, 2) == std::vector<std::uint64_t>{0});
+        const auto result = recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0] == Bits(0b0011));
+        CHECK(result.second == std::vector<double>{1.0});
+    }
 }
 
 #if defined(_OPENMP)
