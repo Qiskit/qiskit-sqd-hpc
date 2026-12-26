@@ -185,8 +185,7 @@ template <
     std::size_t NumSpecies, typename BitstringType, QISKIT_SQD_CONCEPT_RNG_(RNGType)
 >
 void _bitstring_correcting(
-    BitstringType &bitstring,
-    const FlipProbabilityTable &flip_probs,
+    BitstringType &bitstring, const FlipProbabilityTable &flip_probs,
     const std::array<std::uint64_t, NumSpecies> &num_elec,
     std::pair<std::vector<std::size_t>, std::vector<double>> &scratch_vectors,
     RNGType &rng
@@ -619,7 +618,6 @@ template <
 {
     return internal::_flip_probabilities_from_occupancies<2>(avg_occupancies, num_elec);
 }
-
 
 /// Refine bitstrings based on a table of flip probabilities and a target
 /// Hamming weight.
