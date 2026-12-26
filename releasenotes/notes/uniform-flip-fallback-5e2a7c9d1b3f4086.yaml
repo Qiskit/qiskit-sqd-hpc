@@ -1,0 +1,21 @@
+---
+features:
+  - |
+    A new function, :cpp:func:`Qiskit::sqd::num_uniform_flips`, reports, for
+    each bitstring, how many of the bit flips needed to correct it would be
+    chosen uniformly at random rather than guided by the average orbital
+    occupancies.  It takes the same bitstrings, occupancies, and target Hamming
+    weights as :cpp:func:`Qiskit::sqd::recover_configurations`, so a caller can
+    detect this case before running configuration recovery -- for example, an
+    orbital whose average occupancy is exactly 0 or 1.
+    See `#71 <https://github.com/Qiskit/qiskit-sqd-hpc/issues/71>`__.
+upgrade:
+  - |
+    :cpp:func:`Qiskit::sqd::recover_configurations` no longer throws
+    ``std::runtime_error`` when a spin species needs more bit flips than it has
+    eligible bits with a positive flip weight.  Bits with a positive weight are
+    still flipped first, chosen by weight; the remaining flips are now chosen
+    uniformly at random among the zero-weight eligible bits, so every output
+    has the requested Hamming weight.  Use
+    :cpp:func:`Qiskit::sqd::num_uniform_flips` to detect this case in advance.
+    See `#71 <https://github.com/Qiskit/qiskit-sqd-hpc/issues/71>`__.

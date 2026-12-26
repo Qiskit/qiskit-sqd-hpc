@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <numeric>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -150,25 +151,49 @@ void _bitstring_correcting(
                 static_cast<int>(initial_hamming_weight[s]) -
                 static_cast<int>(num_elec[s])
             );
+            // Gather the eligible bits: those with a positive flip weight first
+            // (parallel to `weights`), followed by those with zero weight.
             auto &[indices, weights] = scratch_vectors;
             indices.clear();
             weights.clear();
             for (std::uint64_t j = 0; j < partition_size; ++j) {
-                if (bitstring[j + offset] == flip) {
+                if (bitstring[j + offset] == flip && probs_table[s][flip][j] > 0) {
                     indices.push_back(j + offset);
                     weights.push_back(probs_table[s][flip][j]);
                 }
             }
-            internal::NoReplacementSampler sampler(weights);
-            // `recover_configurations` has already established, for every
-            // bitstring and sector, that at least `num_flip` eligible bits carry
-            // a nonzero weight, so every draw below succeeds.  That check cannot
-            // live here: this function runs inside an OpenMP structured block,
-            // where throwing is undefined and aborts under libgomp.
-            assert(num_flip <= sampler.get_remaining_nonzero_weights());
-            for (std::size_t i = 0; i < num_flip; ++i) {
-                const auto idx = indices[sampler(rng)];
-                bitstring.flip(idx);
+            const auto num_weighted = weights.size();
+            for (std::uint64_t j = 0; j < partition_size; ++j) {
+                if (bitstring[j + offset] == flip && !(probs_table[s][flip][j] > 0)) {
+                    indices.push_back(j + offset);
+                }
+            }
+            // `recover_configurations` has already checked the target Hamming
+            // weight against the partition size, so there are always enough
+            // eligible bits.
+            assert(indices.size() >= num_flip);
+
+            // Flip bits with a positive weight first, sampling by weight.  The
+            // sampler only ever sees positive weights, so no draw can fail --
+            // which matters because this function may run inside an OpenMP
+            // structured block, where throwing is undefined.
+            std::uint64_t num_flipped = 0;
+            if (num_weighted != 0) {
+                internal::NoReplacementSampler sampler(weights);
+                for (; num_flipped < num_flip && num_flipped < num_weighted;
+                     ++num_flipped) {
+                    bitstring.flip(indices[sampler(rng)]);
+                }
+            }
+
+            // If more flips are still needed once every positive-weight bit has
+            // been flipped, choose the rest uniformly among the zero-weight
+            // bits, via a partial Fisher-Yates shuffle.  `num_uniform_flips()`
+            // predicts how many flips take this path.
+            for (auto k = num_weighted; num_flipped < num_flip; ++k, ++num_flipped) {
+                std::uniform_int_distribution<std::size_t> pick(k, indices.size() - 1);
+                std::swap(indices[k], indices[pick(rng)]);
+                bitstring.flip(indices[k]);
             }
         }
         offset += partition_size;
@@ -184,6 +209,119 @@ void _bitstring_correcting(
         bitstring.count() ==
         std::accumulate(num_elec.begin(), num_elec.end(), std::uint64_t{0})
     );
+}
+
+// Validate the occupancies and target Hamming weights, and compute the table of
+// flip weights from them, indexed as `[species][bit value][orbital]`.
+template <std::size_t NumSpecies>
+std::array<std::array<std::vector<double>, 2>, NumSpecies> _flip_probabilities_table(
+    const std::array<std::vector<double>, NumSpecies> &avg_occupancies,
+    const std::array<std::uint64_t, NumSpecies> &num_elec
+)
+{
+    const auto partition_size = avg_occupancies[0].size();
+    for (std::size_t s = 1; s < NumSpecies; ++s) {
+        if (avg_occupancies[s].size() != partition_size) {
+            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                "Average occupancies vectors must have matching number of alpha and "
+                "beta orbitals."
+            );
+        }
+    }
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
+        if (num_elec[s] > partition_size) {
+            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                "Desired Hamming weight cannot be larger than the number of orbitals."
+            );
+        }
+    }
+
+    std::array<std::array<std::vector<double>, 2>, NumSpecies> probs_table;
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
+        probs_table[s][0].resize(partition_size);
+        probs_table[s][1].resize(partition_size);
+        // NOLINTBEGIN(bugprone-narrowing-conversions)
+        double density_s = static_cast<double>(num_elec[s]) / partition_size;
+        // NOLINTEND(bugprone-narrowing-conversions)
+        for (std::size_t i = 0; i < partition_size; ++i) {
+            const auto occ = std::max(0.0, std::min(1.0, avg_occupancies[s][i]));
+            probs_table[s][0][i] = _p_flip_0_to_1(density_s, occ);
+            probs_table[s][1][i] = _p_flip_1_to_0(density_s, occ);
+        }
+    }
+    return probs_table;
+}
+
+// Count the flips that `_bitstring_correcting` would choose uniformly rather than
+// by weight.  This mirrors that function exactly: the quantities involved are
+// fixed by (bitstring, probs_table, num_elec), so the count is a prediction rather
+// than an estimate.  The bitstring's length must already have been checked.
+template <std::size_t NumSpecies, typename BitstringType>
+std::uint64_t _num_uniform_flips(
+    const BitstringType &bitstring,
+    const std::array<std::array<std::vector<double>, 2>, NumSpecies> &probs_table,
+    const std::array<std::uint64_t, NumSpecies> &num_elec
+)
+{
+    const auto partition_size = probs_table[0][0].size();
+    std::array<std::uint64_t, NumSpecies> hamming_weight;
+    if constexpr (NumSpecies == 1) {
+        hamming_weight[0] = bitstring.count();
+    } else {
+        const auto n_right_bits = mask_lower_n_bits(bitstring, partition_size).count();
+        hamming_weight[0] = n_right_bits;
+        hamming_weight[1] = bitstring.count() - n_right_bits;
+    }
+    std::uint64_t total = 0;
+    std::uint64_t offset = 0;
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
+        if (hamming_weight[s] != num_elec[s]) {
+            const bool flip = bool(hamming_weight[s] > num_elec[s]);
+            const std::uint64_t num_flip = flip ? hamming_weight[s] - num_elec[s]
+                                                : num_elec[s] - hamming_weight[s];
+            std::uint64_t num_weighted = 0;
+            for (std::size_t j = 0; j < partition_size; ++j) {
+                if (bitstring[j + offset] == flip && probs_table[s][flip][j] > 0) {
+                    ++num_weighted;
+                }
+            }
+            if (num_flip > num_weighted) {
+                total += num_flip - num_weighted;
+            }
+        }
+        offset += partition_size;
+    }
+    return total;
+}
+
+template <std::size_t NumSpecies, typename BitstringVectorType>
+[[nodiscard]] std::vector<std::uint64_t> _num_uniform_flips_all(
+    const BitstringVectorType &bitstrings,
+    const std::array<std::vector<double>, NumSpecies> &avg_occupancies,
+    const std::array<std::uint64_t, NumSpecies> &num_elec
+)
+{
+    const auto probs_table = _flip_probabilities_table(avg_occupancies, num_elec);
+    const auto partition_size = probs_table[0][0].size();
+    std::vector<std::uint64_t> counts;
+    counts.reserve(bitstrings.size());
+    for (const auto &bitstring : bitstrings) {
+        if (bitstring.size() != NumSpecies * partition_size) {
+            if constexpr (NumSpecies == 1) {
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                    "Bitstring length must equal the number of orbitals."
+                );
+            } else {
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                    "Bitstring length must be twice the number of orbitals."
+                );
+            }
+        }
+        counts.push_back(
+            _num_uniform_flips<NumSpecies>(bitstring, probs_table, num_elec)
+        );
+    }
+    return counts;
 }
 
 template <
@@ -202,37 +340,9 @@ template <
         );
     }
 
-    const auto partition_size = avg_occupancies[0].size();
-    for (std::size_t s = 1; s < NumSpecies; ++s) {
-        if (avg_occupancies[s].size() != partition_size) {
-            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
-                "Average occupancies vectors must have matching number of alpha and "
-                "beta orbitals."
-            );
-        }
-    }
-    for (std::size_t s = 0; s < NumSpecies; ++s) {
-        if (num_elec[s] > partition_size) {
-            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
-                "Desired Hamming weight cannot be larger than the number of orbitals."
-            );
-        }
-    }
-
-    // Populate the probabilities table
-    std::array<std::array<std::vector<double>, 2>, NumSpecies> probs_table;
-    for (std::size_t s = 0; s < NumSpecies; ++s) {
-        probs_table[s][0].resize(partition_size);
-        probs_table[s][1].resize(partition_size);
-        // NOLINTBEGIN(bugprone-narrowing-conversions)
-        double density_s = static_cast<double>(num_elec[s]) / partition_size;
-        // NOLINTEND(bugprone-narrowing-conversions)
-        for (std::size_t i = 0; i < partition_size; ++i) {
-            const auto occ = std::max(0.0, std::min(1.0, avg_occupancies[s][i]));
-            probs_table[s][0][i] = internal::_p_flip_0_to_1(density_s, occ);
-            probs_table[s][1][i] = internal::_p_flip_1_to_0(density_s, occ);
-        }
-    }
+    const auto probs_table =
+        internal::_flip_probabilities_table(avg_occupancies, num_elec);
+    const auto partition_size = probs_table[0][0].size();
 
     using BitstringType = typename BitstringVectorType::value_type;
 
@@ -242,9 +352,9 @@ template <
     // structured block is undefined, and libgomp terminates the process -- so a
     // condition detected inside the loop would abort rather than raise.
     //
-    // Two things are checked per bitstring: its length, and that the correction
-    // it needs is actually possible.  The latter is what
-    // `NoReplacementSampler::operator()` would otherwise discover mid-loop.
+    // Once the target Hamming weight is known to fit in a partition, correction
+    // cannot fail: flips that cannot be chosen by weight are chosen uniformly
+    // (see `num_uniform_flips()`).  So the only per-bitstring check is length.
     for (const auto &bitstring : bitstrings) {
         if (bitstring.size() != NumSpecies * partition_size) {
             if constexpr (NumSpecies == 1) {
@@ -256,56 +366,6 @@ template <
                     "Bitstring length must be twice the number of orbitals."
                 );
             }
-        }
-
-        // Can each partition reach its target Hamming weight?  Correction flips
-        // `num_flip` bits chosen without replacement among the eligible bits --
-        // those currently equal to `flip` -- weighted by `probs_table`.  A bit
-        // whose weight is zero can never be chosen, so the requirement is that at
-        // least `num_flip` eligible bits carry a nonzero weight.
-        //
-        // This mirrors `_bitstring_correcting` exactly, so it is a
-        // prediction rather than an approximation: the quantities involved are
-        // fixed by (bitstring, probs_table, num_elec) and no sampling is
-        // involved.  Zero weights are ordinary in practice, not pathological --
-        // `_p_flip_0_to_1` returns exactly 0.0 for an orbital whose average
-        // occupancy is 0.0, which is any orbital empty in every sample.
-        //
-        // The check is still required even though the sampler no longer builds a
-        // std::discrete_distribution (whose constructor asserted a positive sum):
-        // `NoReplacementSampler::operator()` raises when no nonzero weight
-        // remains, and that would happen inside the correction loop, which may be
-        // parallel.
-        std::array<std::uint64_t, NumSpecies> hamming_weight;
-        if constexpr (NumSpecies == 1) {
-            hamming_weight[0] = bitstring.count();
-        } else {
-            const auto n_right_bits =
-                mask_lower_n_bits(bitstring, partition_size).count();
-            hamming_weight[0] = n_right_bits;
-            hamming_weight[1] = bitstring.count() - n_right_bits;
-        }
-        std::uint64_t offset = 0;
-        for (std::size_t s = 0; s < NumSpecies; ++s) {
-            if (hamming_weight[s] != num_elec[s]) {
-                const bool flip = bool(hamming_weight[s] > num_elec[s]);
-                const std::uint64_t num_flip = flip ? hamming_weight[s] - num_elec[s]
-                                                    : num_elec[s] - hamming_weight[s];
-                std::uint64_t num_eligible = 0;
-                for (std::size_t j = 0; j < partition_size; ++j) {
-                    if (bitstring[j + offset] == flip && probs_table[s][flip][j] > 0) {
-                        ++num_eligible;
-                    }
-                }
-                if (num_flip > num_eligible) {
-                    // Same type and message as the sampler would have raised, so
-                    // the observable contract is unchanged for serial callers.
-                    QISKIT_SQD_THROW_RUNTIME_ERROR_(
-                        "Cannot draw more samples than number of nonzero weights."
-                    );
-                }
-            }
-            offset += partition_size;
         }
     }
 
@@ -466,8 +526,95 @@ template <
 
 } // namespace internal
 
+/// Count, for each bitstring, the bit flips that `recover_configurations()`
+/// would have to choose uniformly at random rather than guided by the average
+/// orbital occupancies.
+///
+/// `recover_configurations()` corrects each spin species of a bitstring by
+/// flipping bits that hold the value to be flipped, choosing them by a weight
+/// derived from `avg_occupancies`.  Some of those weights are exactly zero: that
+/// of flipping a 0 in an orbital whose average occupancy is 0 (e.g., a qubit
+/// that read 0 in every shot), and that of flipping a 1 in an orbital whose
+/// average occupancy is 1.  A bit with weight zero is never chosen while an
+/// eligible bit with positive weight remains.  If a spin species needs more
+/// flips than it has eligible bits with positive weight, every such bit is
+/// flipped and the remaining flips are chosen uniformly at random among the
+/// zero-weight eligible bits.
+///
+/// This function returns the number of those uniformly chosen flips, summed
+/// over both spin species, without sampling anything.  It takes the same
+/// arguments as `recover_configurations()` (other than `probabilities` and
+/// `rng`), so a caller can check whether, and how much, uniform filling will
+/// occur before running configuration recovery:
+///
+/// @code
+/// const auto counts = num_uniform_flips(bitstrings, avg_occupancies, num_elec);
+/// if (std::any_of(counts.begin(), counts.end(), [](auto n) { return n != 0; })) {
+///     // e.g., warn, or discard the affected bitstrings
+/// }
+/// @endcode
+///
+/// @param[in] bitstrings A container (e.g., `std::vector`) of bitstrings.
+/// @param[in] avg_occupancies Size-2 `std::array` of `std::vector<double>`s holding the
+///     mean occupancy of the spin-up and spin-down orbitals, respectively.  Each
+///     vector's size must be half the size of a single bitstring.
+/// @param[in] num_elec Size-2 `std::array` containing the number of spin-up and
+///     spin-down electrons in the system, respectively.
+///
+/// @tparam BitstringVectorType Type of `bitstrings`, compatible with
+///     `std::vector<boost::dynamic_bitset<>>`.
+///
+/// @return A `std::vector` parallel to `bitstrings`, holding the number of flips
+///     that would be chosen uniformly for each.  Every entry is zero exactly
+///     when configuration recovery is guided entirely by the occupancies.
+template <typename BitstringVectorType>
+[[nodiscard]] std::vector<std::uint64_t> num_uniform_flips(
+    const BitstringVectorType &bitstrings,
+    const std::array<std::vector<double>, 2> &avg_occupancies,
+    std::array<std::uint64_t, 2> num_elec
+)
+{
+    return internal::_num_uniform_flips_all<2>(bitstrings, avg_occupancies, num_elec);
+}
+
+/// Count, for each bitstring of a single species of particle (e.g., spinless
+/// fermions), the bit flips that `recover_configurations()` would have to choose
+/// uniformly at random rather than guided by the average orbital occupancies.
+///
+/// This is the counterpart of the overload above for the spinless overload of
+/// `recover_configurations()`; see there for details.
+///
+/// @param[in] bitstrings A container (e.g., `std::vector`) of bitstrings.
+/// @param[in] avg_occupancies The mean occupancy of each orbital.  Its size must
+///     equal the size of a single bitstring.
+/// @param[in] num_particles The number of particles in the system.
+///
+/// @tparam BitstringVectorType Type of `bitstrings`, compatible with
+///     `std::vector<boost::dynamic_bitset<>>`.
+///
+/// @return A `std::vector` parallel to `bitstrings`, holding the number of flips
+///     that would be chosen uniformly for each.
+template <typename BitstringVectorType>
+[[nodiscard]] std::vector<std::uint64_t> num_uniform_flips(
+    const BitstringVectorType &bitstrings, const std::vector<double> &avg_occupancies,
+    std::uint64_t num_particles
+)
+{
+    return internal::_num_uniform_flips_all<1>(
+        bitstrings, {avg_occupancies}, {num_particles}
+    );
+}
+
 /// Refine bitstrings based on average orbital occupancy and a target
 /// Hamming weight.
+///
+/// Each bitstring whose spin-up or spin-down Hamming weight differs from the
+/// target is corrected by flipping bits, chosen by weights derived from
+/// `avg_occupancies`.  Corrected bitstrings that coincide are merged, and their
+/// probabilities summed.  If a spin species needs more flips than it has
+/// eligible bits with a positive weight, the remaining flips are chosen
+/// uniformly at random, so every output has the target Hamming weight.  Use
+/// `num_uniform_flips()` to find out in advance whether this will happen.
 ///
 /// When compiled with OpenMP enabled, the per-bitstring correction runs in
 /// parallel.  In that case `rng` is used to seed independent per-work-item
@@ -529,8 +676,9 @@ template <
 ///
 /// Unlike the overload above, which conserves the number of spin-up and
 /// spin-down electrons separately, this overload conserves only the total
-/// number of particles.  Its behavior under OpenMP is the same as that of the
-/// overload above.
+/// number of particles.  Flips that cannot be chosen by weight are chosen
+/// uniformly, as in the overload above (see `num_uniform_flips()`).  Its behavior
+/// under OpenMP is the same as that of the overload above.
 ///
 /// @param[in] bitstrings A container (e.g., `std::vector`) of bitstrings.
 /// @param[in] probabilities A 1D array specifying a probability distribution over
