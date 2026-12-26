@@ -19,7 +19,3 @@ The default table can be obtained, for inspection or modification, with:
 .. doxygenfunction:: Qiskit::sqd::flip_probabilities_from_occupancies
 
 Classes
-=======
-
-.. doxygenclass:: Qiskit::sqd::FlipProbabilityTable
-   :members:

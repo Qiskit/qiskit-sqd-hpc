@@ -403,6 +403,109 @@ TEST_CASE("Configuration recovery with a flip probability table")
 }
 
 TEST_CASE_TEMPLATE(
+    "Spinless configuration recovery", BitstringType, std::bitset<4>,
+    boost::dynamic_bitset<> BITSET2_IF_AVAILABLE
+)
+{
+    constexpr auto N = 4;
+    std::mt19937_64 rng;
+    SUBCASE("Only the total Hamming weight is conserved")
+    {
+        // A spinful recovery with one electron per species would move a bit
+        // from the right half to the left; the spinless one leaves it alone.
+        BitstringType bs;
+        set_bitset(N, bs, 0b0011);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs(N, 0.5);
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == bs);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Zeros to ones, guided by occupancies")
+    {
+        BitstringType bs, expected;
+        set_bitset(N, bs, 0b0000);
+        set_bitset(N, expected, 0b0100);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs{0.0, 0.0, 1.0, 0.0};
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, 1, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == expected);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Ones to zeros, guided by occupancies")
+    {
+        BitstringType bs, expected;
+        set_bitset(N, bs, 0b1111);
+        set_bitset(N, expected, 0b1011);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs{1.0, 1.0, 0.0, 1.0};
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, 3, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == expected);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Duplicates are merged and probabilities normalized")
+    {
+        BitstringType bs0, bs1, expected;
+        set_bitset(N, bs0, 0b0000);
+        set_bitset(N, bs1, 0b1111);
+        set_bitset(N, expected, 0b1111);
+        const std::vector<BitstringType> bitstrings{bs0, bs1};
+        const std::vector<double> probs{1.0, 3.0};
+        const std::vector<double> occs(N, 1.0);
+        auto [mat_rec, probs_rec] =
+            recover_configurations(bitstrings, probs, occs, N, rng);
+        REQUIRE(mat_rec.size() == 1);
+        CHECK(mat_rec[0] == expected);
+        CHECK(probs_rec == std::vector<double>{1.0});
+    }
+    SUBCASE("Too many particles")
+    {
+        BitstringType bs;
+        set_bitset(N, bs, 0);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs(N, 1.0);
+        CHECK_THROWS_AS(
+            std::ignore = recover_configurations(bitstrings, probs, occs, N + 1, rng),
+            std::invalid_argument
+        );
+    }
+    SUBCASE("Bitstring length does not match occupancies")
+    {
+        BitstringType bs;
+        set_bitset(N, bs, 0);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0};
+        const std::vector<double> occs(N / 2, 1.0);
+        CHECK_THROWS_AS(
+            std::ignore = recover_configurations(bitstrings, probs, occs, 1, rng),
+            std::invalid_argument
+        );
+    }
+    SUBCASE("Probabilities length does not match bitstrings")
+    {
+        BitstringType bs;
+        set_bitset(N, bs, 0);
+        const std::vector<BitstringType> bitstrings{bs};
+        const std::vector<double> probs{1.0, 1.0};
+        const std::vector<double> occs(N, 1.0);
+        CHECK_THROWS_AS(
+            std::ignore = recover_configurations(bitstrings, probs, occs, 1, rng),
+            std::invalid_argument
+        );
+    }
+}
+
+TEST_CASE_TEMPLATE(
     "Bit manipulation", BitstringType, std::bitset<7>, boost::dynamic_bitset<>
 )
 {
@@ -479,6 +582,91 @@ TEST_CASE("recover_configurations still corrects when zero weights leave enough 
     const auto result = recover_configurations(bitstrings, probs, occs, {1, 1}, rng);
     REQUIRE(result.first.size() == 1);
     CHECK(result.first[0].count() == 2); // reached the target Hamming weight
+}
+
+// The spinless counterparts of the two cases above.  The reachability check is
+// shared, so it must behave the same for a single species: a bit whose weight is
+// exactly 0.0 is eligible to flip but can never be chosen, and the target is
+// reachable only if enough nonzero-weight eligible bits remain.
+//
+// With occupancies {0.0, 0.0, 0.5, 0.5} and a density of at least 0.5,
+// _p_flip_0_to_1 gives orbitals 0 and 1 weight exactly 0.0 (occupancy below the
+// density) and orbitals 2 and 3 a small positive weight.  Symmetrically for
+// 1-to-0 flips with occupancies {1.0, 1.0, 0.5, 0.5}: occupancy 1.0 gives weight
+// exactly 0.0.
+TEST_CASE("Spinless recovery rejects an uncorrectable bitstring up front")
+{
+    using Bits = std::bitset<4>;
+    const std::vector<double> probs{1.0};
+    std::mt19937 rng(1234u);
+
+    SUBCASE("Adding particles: too few nonzero-weight zeros")
+    {
+        // Three particles needed, but only orbitals 2 and 3 can be chosen.
+        const std::vector<double> occs{0.0, 0.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK_THROWS_WITH_AS(
+            [[maybe_unused]] const auto unused =
+                recover_configurations(bitstrings, probs, occs, 3, rng),
+            "Cannot draw more samples than number of nonzero weights.",
+            std::runtime_error
+        );
+    }
+    SUBCASE("Removing particles: too few nonzero-weight ones")
+    {
+        // One particle kept means three removed, but only orbitals 2 and 3 can be
+        // chosen.
+        const std::vector<double> occs{1.0, 1.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b1111)};
+        CHECK_THROWS_WITH_AS(
+            [[maybe_unused]] const auto unused =
+                recover_configurations(bitstrings, probs, occs, 1, rng),
+            "Cannot draw more samples than number of nonzero weights.",
+            std::runtime_error
+        );
+    }
+    SUBCASE("Every eligible weight is zero")
+    {
+        // The weight vector handed to the sampler is entirely zero.
+        const std::vector<double> occs(4, 0.0);
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        CHECK_THROWS_WITH_AS(
+            [[maybe_unused]] const auto unused =
+                recover_configurations(bitstrings, probs, occs, 1, rng),
+            "Cannot draw more samples than number of nonzero weights.",
+            std::runtime_error
+        );
+    }
+}
+
+TEST_CASE("Spinless recovery still corrects when zero weights leave enough bits")
+{
+    using Bits = std::bitset<4>;
+    const std::vector<double> probs{1.0};
+    std::mt19937 rng(1234u);
+
+    SUBCASE("Adding particles")
+    {
+        // Two particles needed, and exactly two orbitals (2 and 3) carry weight,
+        // so the outcome is forced.
+        const std::vector<double> occs{0.0, 0.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b0000)};
+        const auto result = recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0] == Bits(0b1100));
+        CHECK(result.second == std::vector<double>{1.0});
+    }
+    SUBCASE("Removing particles")
+    {
+        // Two particles kept means two removed, and exactly two orbitals (2 and 3)
+        // carry weight, so the outcome is forced.
+        const std::vector<double> occs{1.0, 1.0, 0.5, 0.5};
+        const std::vector<Bits> bitstrings{Bits(0b1111)};
+        const auto result = recover_configurations(bitstrings, probs, occs, 2, rng);
+        REQUIRE(result.first.size() == 1);
+        CHECK(result.first[0] == Bits(0b0011));
+        CHECK(result.second == std::vector<double>{1.0});
+    }
 }
 #endif // !QISKIT_SQD_DISABLE_EXCEPTIONS
 
