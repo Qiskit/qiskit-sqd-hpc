@@ -28,7 +28,6 @@
 #include "qiskit/sqd/internal/concepts.hpp"
 #include "qiskit/sqd/internal/dense_map.hpp"
 #include "qiskit/sqd/internal/exception-macros.hpp"
-#include "qiskit/sqd/internal/finite-math.hpp"
 #include "qiskit/sqd/internal/parallel-rng.hpp"
 #include "qiskit/sqd/internal/sample-without-replacement.hpp"
 
@@ -63,14 +62,27 @@ namespace sqd
 class FlipProbabilityTable
 {
   public:
-    /// Construct a table for `num_orbitals` spatial orbitals per spin species,
-    /// with every weight initialized to zero.
-    explicit FlipProbabilityTable(std::size_t num_orbitals)
-      : num_orbitals_(num_orbitals), weights_(4 * num_orbitals, 0.0)
+    /// Construct a table for `num_orbitals` orbitals per species, with every
+    /// weight initialized to zero.
+    ///
+    /// @param[in] num_orbitals Number of orbitals per species.
+    /// @param[in] num_species Number of species: 2 (the default) for spin-up
+    ///     and spin-down electrons, or 1 for a single species of particle.
+    explicit FlipProbabilityTable(std::size_t num_orbitals, std::size_t num_species = 2)
+      : num_orbitals_(num_orbitals), num_species_(num_species),
+        weights_(2 * num_species * num_orbitals, 0.0)
     {
+        assert(num_species == 1 || num_species == 2);
     }
 
-    /// Number of spatial orbitals per spin species.
+    /// Number of species: 2 for spin-up and spin-down electrons, or 1 for a
+    /// single species of particle.
+    [[nodiscard]] std::size_t num_species() const noexcept
+    {
+        return num_species_;
+    }
+
+    /// Number of orbitals per species.
     [[nodiscard]] std::size_t num_orbitals() const noexcept
     {
         return num_orbitals_;
@@ -78,8 +90,9 @@ class FlipProbabilityTable
 
     /// Access the weight for flipping a bit.
     ///
-    /// @param[in] spin Spin species: 0 for spin-up (the low, or right, half of
-    ///     each bitstring) and 1 for spin-down (the high, or left, half).
+    /// @param[in] spin Species: 0 for spin-up (the low, or right, half of each
+    ///     bitstring) and 1 for spin-down (the high, or left, half).  A
+    ///     single-species table only has species 0.
     /// @param[in] bit The bit's current value: `false` for the weight of
     ///     flipping a 0 to a 1, `true` for flipping a 1 to a 0.
     /// @param[in] orbital Orbital index within the spin species, less than
@@ -99,12 +112,13 @@ class FlipProbabilityTable
     [[nodiscard]] std::size_t
     index(std::size_t spin, bool bit, std::size_t orbital) const noexcept
     {
-        assert(spin < 2);
+        assert(spin < num_species_);
         assert(orbital < num_orbitals_);
         return ((2 * spin) + static_cast<std::size_t>(bit)) * num_orbitals_ + orbital;
     }
 
     std::size_t num_orbitals_;
+    std::size_t num_species_;
     std::vector<double> weights_;
 };
 
@@ -167,36 +181,48 @@ mask_lower_n_bits(const BitstringType &bitstring, unsigned int n)
     return retval;
 }
 
-template <typename BitstringType, QISKIT_SQD_CONCEPT_RNG_(RNGType)>
-void _bipartite_bitstring_correcting(
-    BitstringType &bitstring, const FlipProbabilityTable &flip_probs,
-    std::array<std::uint64_t, 2> num_elec,
+template <
+    std::size_t NumSpecies, typename BitstringType, QISKIT_SQD_CONCEPT_RNG_(RNGType)
+>
+void _bitstring_correcting(
+    BitstringType &bitstring,
+    const FlipProbabilityTable &flip_probs,
+    const std::array<std::uint64_t, NumSpecies> &num_elec,
     std::pair<std::vector<std::size_t>, std::vector<double>> &scratch_vectors,
     RNGType &rng
 )
 {
-    // Use the flip weights (flip_probs) and target Hamming weight to correct a
-    // bitstring.
+    // Use the flip weights (flip_probs) and target Hamming weight to
+    // correct a bitstring.  The bitstring is divided into NumSpecies equal
+    // partitions, each with its own target Hamming weight.
+    static_assert(NumSpecies == 1 || NumSpecies == 2);
 
 #if QISKIT_SQD_DEBUG_RECOVERY
     std::cerr << "Initial bitstring: " << bitstring << std::endl;
-    std::cerr << "Desired Hamming weight: " << num_elec[0] << ' ' << num_elec[1]
-              << std::endl;
+    std::cerr << "Desired Hamming weight:";
+    for (const auto n : num_elec) {
+        std::cerr << ' ' << n;
+    }
+    std::cerr << std::endl;
 #endif
 
-    // The number of bits should be even - this was already checked in the calling
-    // function
+    // The number of bits is a multiple of NumSpecies - this was already
+    // checked in the calling function
     const auto partition_size = flip_probs.num_orbitals();
 
     // Determine starting Hamming weights
-    std::array<std::uint64_t, 2> initial_hamming_weight;
-    const auto n_right = mask_lower_n_bits(bitstring, partition_size).count();
-    initial_hamming_weight[0] = n_right;
-    initial_hamming_weight[1] = bitstring.count() - n_right;
+    std::array<std::uint64_t, NumSpecies> initial_hamming_weight;
+    if constexpr (NumSpecies == 1) {
+        initial_hamming_weight[0] = bitstring.count();
+    } else {
+        const auto n_right = mask_lower_n_bits(bitstring, partition_size).count();
+        initial_hamming_weight[0] = n_right;
+        initial_hamming_weight[1] = bitstring.count() - n_right;
+    }
 
-    // Handle RIGHT (alpha) then LEFT (beta) bits
+    // Handle each partition, starting with the RIGHT (alpha) bits
     std::uint64_t offset = 0;
-    for (int s = 0; s < 2; ++s) {
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
         if (initial_hamming_weight[s] != num_elec[s]) {
             const bool flip = bool(
                 initial_hamming_weight[s] > num_elec[s]
@@ -232,13 +258,18 @@ void _bipartite_bitstring_correcting(
 #if QISKIT_SQD_DEBUG_RECOVERY
     std::cerr << "Final bitstring: " << bitstring << '\n' << std::endl;
 #endif
-    assert(mask_lower_n_bits(bitstring, partition_size).count() == num_elec[0]);
-    assert(bitstring.count() == num_elec[0] + num_elec[1]);
+    if constexpr (NumSpecies == 2) {
+        assert(mask_lower_n_bits(bitstring, partition_size).count() == num_elec[0]);
+    }
+    assert(
+        bitstring.count() ==
+        std::accumulate(num_elec.begin(), num_elec.end(), std::uint64_t{0})
+    );
 }
 
 inline void _validate_flip_probabilities(const FlipProbabilityTable &flip_probs)
 {
-    for (std::size_t s = 0; s < 2; ++s) {
+    for (std::size_t s = 0; s < flip_probs.num_species(); ++s) {
         for (int bit = 0; bit < 2; ++bit) {
             for (std::size_t i = 0; i < flip_probs.num_orbitals(); ++i) {
                 const double weight = flip_probs(s, bit != 0, i);
@@ -259,121 +290,59 @@ inline void _validate_flip_probabilities(const FlipProbabilityTable &flip_probs)
     }
 }
 
-} // namespace internal
-
-/// Compute the default flip-probability table from average orbital
-/// occupancies.
-///
-/// This is the table that `recover_configurations()` uses when given average
-/// occupancies.  It can be modified and then passed to the overload of
-/// `recover_configurations()` that accepts a `FlipProbabilityTable`.
-///
-/// Each orbital's occupancy is clamped to [0, 1] and compared with the naive
-/// expectation `num_elec[s] / num_orbitals`.  A 0 in an orbital whose
-/// occupancy exceeds the expectation is likely to be flipped to a 1 (and
-/// likewise for a 1 in an under-occupied orbital), with a weight that grows
-/// linearly with the deviation; otherwise the weight is small (below 0.01).
-///
-/// @param[in] avg_occupancies Size-2 `std::array` of `std::vector<double>`s holding the
-///     mean occupancy of the spin-up and spin-down orbitals, respectively.  Both
-///     vectors must have the same size.
-/// @param[in] num_elec Size-2 `std::array` containing the number of spin-up and
-///     spin-down electrons in the system, respectively.
-///
-/// @return The flip-probability table.
-[[nodiscard]] inline FlipProbabilityTable flip_probabilities_from_occupancies(
-    const std::array<std::vector<double>, 2> &avg_occupancies,
-    std::array<std::uint64_t, 2> num_elec
+template <std::size_t NumSpecies>
+[[nodiscard]] FlipProbabilityTable _flip_probabilities_from_occupancies(
+    const std::array<std::vector<double>, NumSpecies> &avg_occupancies,
+    const std::array<std::uint64_t, NumSpecies> &num_elec
 )
 {
     const auto partition_size = avg_occupancies[0].size();
-    if (avg_occupancies[1].size() != partition_size) {
-        QISKIT_SQD_THROW_INVALID_ARGUMENT_(
-            "Average occupancies vectors must have matching number of alpha and beta "
-            "orbitals."
-        );
+    for (std::size_t s = 1; s < NumSpecies; ++s) {
+        if (avg_occupancies[s].size() != partition_size) {
+            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                "Average occupancies vectors must have matching number of alpha and "
+                "beta orbitals."
+            );
+        }
     }
-    if (num_elec[0] > partition_size || num_elec[1] > partition_size) {
-        QISKIT_SQD_THROW_INVALID_ARGUMENT_(
-            "Desired Hamming weight cannot be larger than the number of orbitals."
-        );
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
+        if (num_elec[s] > partition_size) {
+            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                "Desired Hamming weight cannot be larger than the number of orbitals."
+            );
+        }
     }
 
-    FlipProbabilityTable flip_probs(partition_size);
-    for (std::size_t s = 0; s < 2; ++s) {
+    FlipProbabilityTable flip_probs(partition_size, NumSpecies);
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
         // NOLINTBEGIN(bugprone-narrowing-conversions)
         double density_s = static_cast<double>(num_elec[s]) / partition_size;
         // NOLINTEND(bugprone-narrowing-conversions)
         for (std::size_t i = 0; i < partition_size; ++i) {
             const auto occ = std::max(0.0, std::min(1.0, avg_occupancies[s][i]));
-            flip_probs(s, false, i) = internal::_p_flip_0_to_1(density_s, occ);
-            flip_probs(s, true, i) = internal::_p_flip_1_to_0(density_s, occ);
+            flip_probs(s, false, i) = _p_flip_0_to_1(density_s, occ);
+            flip_probs(s, true, i) = _p_flip_1_to_0(density_s, occ);
         }
     }
     return flip_probs;
 }
 
-/// Refine bitstrings based on a table of flip probabilities and a target
-/// Hamming weight.
-///
-/// Each bitstring whose spin-up or spin-down Hamming weight differs from the
-/// target is corrected by flipping bits, chosen according to `flip_probs` (see
-/// `FlipProbabilityTable`).  Corrected bitstrings that coincide are merged, and
-/// their probabilities summed.
-///
-/// Bits with weight zero are never chosen.  If a spin species needs more flips
-/// than it has eligible bits with positive weight, `std::runtime_error` is
-/// thrown before any bitstring is corrected.
-///
-/// When compiled with OpenMP enabled, the per-bitstring correction runs in
-/// parallel.  In that case `rng` is used to seed independent per-work-item
-/// random streams rather than being drawn from sequentially, so the numerical
-/// output differs from a purely sequential run.  The degree of reproducibility
-/// depends on the generator:
-///
-///   - A counter-based engine (one whose `set_counter` accepts its counter
-///     type, such as the C++26 `std::philox_engine`) is keyed by bitstring
-///     index, so the result -- including the order of the returned vectors --
-///     is identical for any number of threads.
-///   - Any other engine must be seedable (have `seed()`); each thread then uses
-///     an independently seeded copy.  Results are valid but depend on the
-///     thread count.  A generator that is neither counter-based nor seedable is
-///     rejected at compile time under OpenMP (it remains usable in a serial
-///     build).
-///
-/// `rng` is left in a substantially different state than a purely sequential
-/// implementation would leave it, in *both* builds: this function draws from it
-/// to derive a base seed and then re-seeds it (and, for a counter-based engine,
-/// re-keys it per work item), so it is not merely advanced by the number of
-/// values consumed.  Callers who continue to draw from the same generator
-/// afterwards should not assume any particular number of values was consumed.
-///
-/// @param[in] bitstrings A container (e.g., `std::vector`) of bitstrings.
-/// @param[in] probabilities A 1D array specifying a probability distribution over
-///     the bitstrings.  Must contain the same number of elements as `bitstrings`.
-/// @param[in] flip_probs Relative weights for flipping each bit.  Each bitstring's
-///     size must be twice `flip_probs.num_orbitals()`.
-/// @param[in] num_elec Size-2 `std::array` containing the number of spin-up and
-///     spin-down electrons in the system, respectively.
-/// @param[in,out] rng Random number generator.
-///
-/// @tparam BitstringVectorType Type of `bitstrings`, compatible with
-///     `std::vector<boost::dynamic_bitset<>>`.
-/// @tparam WeightVectorType Type of `weights`, compatible with `std::vector<double>`.
-/// @tparam RNGType Type of random number generator.
-///
-/// @return A refined `std::vector` of unique bitstrings and a parallel, updated
-///     probability array.
 template <
-    typename BitstringVectorType, typename WeightVectorType,
+    std::size_t NumSpecies, typename BitstringVectorType, typename WeightVectorType,
     QISKIT_SQD_CONCEPT_RNG_(RNGType)
 >
-[[nodiscard]] std::pair<BitstringVectorType, WeightVectorType> recover_configurations(
+[[nodiscard]] std::pair<BitstringVectorType, WeightVectorType> _recover_configurations(
     const BitstringVectorType &bitstrings, const WeightVectorType &probabilities,
-    const FlipProbabilityTable &flip_probs, std::array<std::uint64_t, 2> num_elec,
-    RNGType &rng
+    const FlipProbabilityTable &flip_probs,
+    const std::array<std::uint64_t, NumSpecies> &num_elec, RNGType &rng
 )
 {
+    static_assert(NumSpecies == 1 || NumSpecies == 2);
+    if (flip_probs.num_species() != NumSpecies) {
+        QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+            "Flip probability table has the wrong number of species."
+        );
+    }
     if (bitstrings.size() != probabilities.size()) {
         QISKIT_SQD_THROW_INVALID_ARGUMENT_(
             "Probabilities vector must have length that matches the bitstrings vector."
@@ -381,10 +350,12 @@ template <
     }
 
     const auto partition_size = flip_probs.num_orbitals();
-    if (num_elec[0] > partition_size || num_elec[1] > partition_size) {
-        QISKIT_SQD_THROW_INVALID_ARGUMENT_(
-            "Desired Hamming weight cannot be larger than the number of orbitals."
-        );
+    for (std::size_t s = 0; s < NumSpecies; ++s) {
+        if (num_elec[s] > partition_size) {
+            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                "Desired Hamming weight cannot be larger than the number of orbitals."
+            );
+        }
     }
     internal::_validate_flip_probabilities(flip_probs);
 
@@ -400,19 +371,25 @@ template <
     // it needs is actually possible.  The latter is what
     // `NoReplacementSampler::operator()` would otherwise discover mid-loop.
     for (const auto &bitstring : bitstrings) {
-        if (bitstring.size() != 2 * partition_size) {
-            QISKIT_SQD_THROW_INVALID_ARGUMENT_(
-                "Bitstring length must be twice the number of orbitals."
-            );
+        if (bitstring.size() != NumSpecies * partition_size) {
+            if constexpr (NumSpecies == 1) {
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                    "Bitstring length must equal the number of orbitals."
+                );
+            } else {
+                QISKIT_SQD_THROW_INVALID_ARGUMENT_(
+                    "Bitstring length must be twice the number of orbitals."
+                );
+            }
         }
 
-        // Can each spin sector reach its target Hamming weight?  Correction flips
+        // Can each partition reach its target Hamming weight?  Correction flips
         // `num_flip` bits chosen without replacement among the eligible bits --
         // those currently equal to `flip` -- weighted by `flip_probs`.  A bit
         // whose weight is zero can never be chosen, so the requirement is that at
         // least `num_flip` eligible bits carry a nonzero weight.
         //
-        // This mirrors `_bipartite_bitstring_correcting` exactly, so it is a
+        // This mirrors `_bitstring_correcting` exactly, so it is a
         // prediction rather than an approximation: the quantities involved are
         // fixed by (bitstring, flip_probs, num_elec) and no sampling is
         // involved.  Zero weights are ordinary in practice, not pathological --
@@ -425,14 +402,17 @@ template <
         // `NoReplacementSampler::operator()` raises when no nonzero weight
         // remains, and that would happen inside the correction loop, which may be
         // parallel.
-        const auto n_right_bits =
-            internal::mask_lower_n_bits(bitstring, partition_size).count();
-        const std::array<std::uint64_t, 2> hamming_weight{
-            static_cast<std::uint64_t>(n_right_bits),
-            static_cast<std::uint64_t>(bitstring.count() - n_right_bits)
-        };
+        std::array<std::uint64_t, NumSpecies> hamming_weight;
+        if constexpr (NumSpecies == 1) {
+            hamming_weight[0] = bitstring.count();
+        } else {
+            const auto n_right_bits =
+                mask_lower_n_bits(bitstring, partition_size).count();
+            hamming_weight[0] = n_right_bits;
+            hamming_weight[1] = bitstring.count() - n_right_bits;
+        }
         std::uint64_t offset = 0;
-        for (std::size_t s = 0; s < 2; ++s) {
+        for (std::size_t s = 0; s < NumSpecies; ++s) {
             if (hamming_weight[s] != num_elec[s]) {
                 const bool flip = bool(hamming_weight[s] > num_elec[s]);
                 const std::uint64_t num_flip = flip ? hamming_weight[s] - num_elec[s]
@@ -520,7 +500,7 @@ template <
                 internal::key_counter_based_rng(thread_rng, base_seed, i);
             }
             BitstringType corrected_bitstring = bitstrings[i];
-            internal::_bipartite_bitstring_correcting(
+            internal::_bitstring_correcting(
                 corrected_bitstring, flip_probs, num_elec, scratch, thread_rng
             );
             corrected[i] = std::move(corrected_bitstring);
@@ -571,7 +551,7 @@ template <
             internal::key_counter_based_rng(rng, base_seed, i);
         }
         BitstringType corrected_bitstring = bitstrings[i];
-        internal::_bipartite_bitstring_correcting(
+        internal::_bitstring_correcting(
             corrected_bitstring, flip_probs, num_elec, scratch, rng
         );
         corrected[i] = std::move(corrected_bitstring);
@@ -608,6 +588,103 @@ template <
     internal::_normalize(freqs_out);
 
     return {bitstrings_out, freqs_out};
+}
+
+} // namespace internal
+
+/// Compute the default flip-probability table from average orbital
+/// occupancies.
+///
+/// This is the table that `recover_configurations()` uses when given average
+/// occupancies.  It can be modified and then passed to the overload of
+/// `recover_configurations()` that accepts a `FlipProbabilityTable`.
+///
+/// Each orbital's occupancy is clamped to [0, 1] and compared with the naive
+/// expectation `num_elec[s] / num_orbitals`.  A 0 in an orbital whose
+/// occupancy exceeds the expectation is likely to be flipped to a 1 (and
+/// likewise for a 1 in an under-occupied orbital), with a weight that grows
+/// linearly with the deviation; otherwise the weight is small (below 0.01).
+///
+/// @param[in] avg_occupancies Size-2 `std::array` of `std::vector<double>`s holding the
+///     mean occupancy of the spin-up and spin-down orbitals, respectively.  Both
+///     vectors must have the same size.
+/// @param[in] num_elec Size-2 `std::array` containing the number of spin-up and
+///     spin-down electrons in the system, respectively.
+///
+/// @return The flip-probability table.
+[[nodiscard]] inline FlipProbabilityTable flip_probabilities_from_occupancies(
+    const std::array<std::vector<double>, 2> &avg_occupancies,
+    std::array<std::uint64_t, 2> num_elec
+)
+{
+    return internal::_flip_probabilities_from_occupancies<2>(avg_occupancies, num_elec);
+}
+
+
+/// Refine bitstrings based on a table of flip probabilities and a target
+/// Hamming weight.
+///
+/// Each bitstring whose spin-up or spin-down Hamming weight differs from the
+/// target is corrected by flipping bits, chosen according to `flip_probs` (see
+/// `FlipProbabilityTable`).  Corrected bitstrings that coincide are merged, and
+/// their probabilities summed.
+///
+/// Bits with weight zero are never chosen.  If a spin species needs more flips
+/// than it has eligible bits with positive weight, `std::runtime_error` is
+/// thrown before any bitstring is corrected.
+///
+/// When compiled with OpenMP enabled, the per-bitstring correction runs in
+/// parallel.  In that case `rng` is used to seed independent per-work-item
+/// random streams rather than being drawn from sequentially, so the numerical
+/// output differs from a purely sequential run.  The degree of reproducibility
+/// depends on the generator:
+///
+///   - A counter-based engine (one whose `set_counter` accepts its counter
+///     type, such as the C++26 `std::philox_engine`) is keyed by bitstring
+///     index, so the result -- including the order of the returned vectors --
+///     is identical for any number of threads.
+///   - Any other engine must be seedable (have `seed()`); each thread then uses
+///     an independently seeded copy.  Results are valid but depend on the
+///     thread count.  A generator that is neither counter-based nor seedable is
+///     rejected at compile time under OpenMP (it remains usable in a serial
+///     build).
+///
+/// `rng` is left in a substantially different state than a purely sequential
+/// implementation would leave it, in *both* builds: this function draws from it
+/// to derive a base seed and then re-seeds it (and, for a counter-based engine,
+/// re-keys it per work item), so it is not merely advanced by the number of
+/// values consumed.  Callers who continue to draw from the same generator
+/// afterwards should not assume any particular number of values was consumed.
+///
+/// @param[in] bitstrings A container (e.g., `std::vector`) of bitstrings.
+/// @param[in] probabilities A 1D array specifying a probability distribution over
+///     the bitstrings.  Must contain the same number of elements as `bitstrings`.
+/// @param[in] flip_probs Relative weights for flipping each bit.  Each bitstring's
+///     size must be twice `flip_probs.num_orbitals()`.
+/// @param[in] num_elec Size-2 `std::array` containing the number of spin-up and
+///     spin-down electrons in the system, respectively.
+/// @param[in,out] rng Random number generator.
+///
+/// @tparam BitstringVectorType Type of `bitstrings`, compatible with
+///     `std::vector<boost::dynamic_bitset<>>`.
+/// @tparam WeightVectorType Type of `weights`, compatible with `std::vector<double>`.
+/// @tparam RNGType Type of random number generator.
+///
+/// @return A refined `std::vector` of unique bitstrings and a parallel, updated
+///     probability array.
+template <
+    typename BitstringVectorType, typename WeightVectorType,
+    QISKIT_SQD_CONCEPT_RNG_(RNGType)
+>
+[[nodiscard]] std::pair<BitstringVectorType, WeightVectorType> recover_configurations(
+    const BitstringVectorType &bitstrings, const WeightVectorType &probabilities,
+    const FlipProbabilityTable &flip_probs, std::array<std::uint64_t, 2> num_elec,
+    RNGType &rng
+)
+{
+    return internal::_recover_configurations<2, BitstringVectorType, WeightVectorType>(
+        bitstrings, probabilities, flip_probs, num_elec, rng
+    );
 }
 
 /// Refine bitstrings based on average orbital occupancy and a target
@@ -647,6 +724,51 @@ template <
     return recover_configurations(
         bitstrings, probabilities,
         flip_probabilities_from_occupancies(avg_occupancies, num_elec), num_elec, rng
+    );
+}
+
+/// Refine bitstrings of a single species of particle (e.g., spinless fermions)
+/// based on average orbital occupancy and a target Hamming weight.
+///
+/// Unlike the occupancy-based overload above, which conserves the number of spin-up and
+/// spin-down electrons separately, this overload conserves only the total
+/// number of particles.  Its behavior under OpenMP is the same as that of the
+/// overload above.
+///
+/// @param[in] bitstrings A container (e.g., `std::vector`) of bitstrings.
+/// @param[in] probabilities A 1D array specifying a probability distribution over
+///     the bitstrings.  Must contain the same number of elements as `bitstrings`.
+/// @param[in] avg_occupancies The mean occupancy of each orbital.  Its size must
+///     equal the size of a single bitstring.  `avg_occupancies[j]` is the
+///     occupancy of the orbital stored in bit `j` of each bitstring, i.e.
+///     `bitstring[j]`, where bit 0 is the least-significant bit (the rightmost
+///     one when the bitstring is written out).
+/// @param[in] num_particles The number of particles in the system.
+/// @param[in,out] rng Random number generator.
+///
+/// @tparam BitstringVectorType Type of `bitstrings`, compatible with
+///     `std::vector<boost::dynamic_bitset<>>`.
+/// @tparam WeightVectorType Type of `weights`, compatible with `std::vector<double>`.
+/// @tparam RNGType Type of random number generator.
+///
+/// @return A refined `std::vector` of unique bitstrings and a parallel, updated
+///     probability array.
+template <
+    typename BitstringVectorType, typename WeightVectorType,
+    QISKIT_SQD_CONCEPT_RNG_(RNGType)
+>
+[[nodiscard]] std::pair<BitstringVectorType, WeightVectorType> recover_configurations(
+    const BitstringVectorType &bitstrings, const WeightVectorType &probabilities,
+    const std::vector<double> &avg_occupancies, std::uint64_t num_particles,
+    RNGType &rng
+)
+{
+    return internal::_recover_configurations<1, BitstringVectorType, WeightVectorType>(
+        bitstrings, probabilities,
+        internal::_flip_probabilities_from_occupancies<1>(
+            {avg_occupancies}, {num_particles}
+        ),
+        {num_particles}, rng
     );
 }
 
